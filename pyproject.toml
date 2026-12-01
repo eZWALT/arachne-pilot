@@ -1,0 +1,28 @@
+[project]
+name = "arachne-hack-pilot"
+version = "0.1.0"
+description = "3D asset harvesting pilot: source scrapers, format decoders, mesh validation, render sheets"
+requires-python = ">=3.10"
+
+dependencies = [
+    "numpy",
+    "trimesh",
+    "scipy",            # fast connected-components in clean_obj / is_real
+    "pillow",
+    "matplotlib",       # lib/viewport.py renders contact sheets
+    "fast_simplification",  # mesh decimation (target_reduction=, NOT target_ratio)
+    "requests",
+    "pytest",
+]
+
+[project.optional-dependencies]
+# per-format extras so agents can install only what a source needs
+daz = []              # .dsf is plain JSON, stdlib only
+source = []            # .mdl/.vtx/.vvd parsed with stdlib struct
+gltf = [
+    # meshes with EXT_meshopt_compression / Draco need gltf-transform to decode
+]
+blender = []           # headless Blender used as an external decoder
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

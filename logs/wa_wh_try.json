@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="description"
+      content="3D Warehouse is a website of searchable, pre-made 3D models that works seamlessly with SketchUp."
+    />
+    <link rel="icon" href="/favicon.ico" />
+    <!-- TODO: figure out how to programatically load these otherwise we're getting errors -->
+    <!-- <link rel="preload" href="/images/hero-img.webp" as="image" />
+    <link rel="preload" href="/images/hero-img-dark.webp" as="image" /> -->
+    <link rel="preload" href="/assets/open-sans-300-CH0tTALE.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/open-sans-regular-795kxNcv.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/open-sans-italic-V2N-v-0n.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/open-sans-600-D-OfaXiT.woff2" as="font" type="font/woff2" crossorigin />
+    <link
+      rel="preload"
+      href="/assets/open-sans-700-normal-228e563b3-BIGoPpRJ.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/open-sans-700-italic-7b3897ce8-B4ZBaTpu.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>3D Warehouse</title>
+    <style>
+      @keyframes app-loading-spinner {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+    <style>
+      .hide-spinner {
+        display: none;
+      }
+
+      .show-spinner {
+        display: flex;
+        width: 100vw;
+        height: 100vh;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .animation {
+        height: 33vh;
+        width: 28.6vh;
+        animation: app-loading-spinner 6s linear infinite;
+      }
+    </style>
+    <script>
+      // With cookies and site data blocked, even reading window.localStorage or window.sessionStorage
+      // throws a SecurityError, and libraries bundled with the app read them while loading, which
+      // stops the app before it can start. Swap in in-memory stand-ins, so the site loads as a
+      // signed-out visitor and nothing is saved.
+      (function () {
+        ['localStorage', 'sessionStorage'].forEach(function (name) {
+          try {
+            window[name].getItem('storage-probe');
+            return;
+          } catch (error) {
+            // Blocked, fall through to the stand-in.
+          }
+
+          var data = {};
+          var has = function (key) {
+            return Object.prototype.hasOwnProperty.call(data, key);
+          };
+          var memory = {
+            getItem: function (key) {
+              return has(key) ? data[key] : null;
+            },
+            setItem: function (key, value) {
+              data[key] = String(value);
+            },
+            removeItem: function (key) {
+              delete data[key];
+            },
+            clear: function () {
+              data = {};
+            },
+            key: function (index) {
+              var keys = Object.keys(data);
+              return index < keys.length ? keys[index] : null;
+            },
+          };
+          Object.defineProperty(memory, 'length', {
+            get: function () {
+              return Object.keys(data).length;
+            },
+          });
+
+          try {
+            Object.defineProperty(window, name, { value: memory, configurable: true });
+          } catch (error) {
+            // Nothing more can be done here, the app guards its own storage reads.
+          }
+        });
+      })();
+    </script>
+    <!--
+      IAB TCF stub: must be the first third-party script on the page, before gpt.js/GTM/any
+      third-party tag, so window.__tcfapi is never undefined when those scripts
+      (or our own ad slot components) check for it. See:
+      https://developer.onetrust.com/onetrust/docs/using-tcf-with-header-bidding
+    -->
+    <script src="https://cdn.cookielaw.org/consent/tcf.stub.js" type="text/javascript" charset="UTF-8"></script>
+    <style>
+      /*
+        Hidden by default so OneTrust's script can load (and populate __tcfapi)
+        regardless of the ONETRUST_CONSENT feature toggle, without letting the
+        banner become visible/interactive until CookieConsent.vue mounts.
+      */
+      #onetrust-consent-sdk {
+        display: none !important;
+      }
+
+      html.onetrust-enabled #onetrust-consent-sdk {
+        display: revert !important;
+      }
+
+     /*
+        WH-17616: OneTrust centers the button column with position:absolute plus
+        translateY(-50%) whenever it adds `vertical-align-content` to the banner. An
+        absolutely positioned column does not count toward the banner height, so when the
+        stacked buttons are taller than the text they spill past the banner and get clipped.
+        Putting the column back in normal flow lets the banner grow to fit it.
+
+        OneTrust serves a different banner per country, so each override is scoped to the
+        template it applies to. We do not look up the country ourselves; the banner's own
+        markup tells us which template is showing:
+          - TCF template (EU/EEA/UK/CH): `.ot-iab-2` on the banner.
+          - Non-TCF templates (US/California, and the default GDPR one): no `.ot-iab-2`.
+          - US/California only: shows a close X (`#onetrust-close-btn-container`).
+        We cannot modify OneTrust's CSS (it is served and managed by OneTrust), and other
+        layout changes belong in the OneTrust admin.
+      */
+      /*
+        TCF template (EU/EEA/UK/CH), 426-896px: OneTrust stacks its buttons here because
+        `.ot-iab-2 #onetrust-button-group button { display: block }` outranks the rule that
+        would keep them inline. Below 426px three buttons do not fit in a row, so it stays
+        stacked there.
+      */
+      @media only screen and (min-width: 426px) and (max-width: 896px) {
+        html.onetrust-enabled #onetrust-banner-sdk.ot-iab-2 #onetrust-button-group {
+          display: flex;
+          flex-direction: row;
+          gap: 10px;
+          width: 100%;
+          box-sizing: border-box;
+          margin: 0;
+          padding: 0 1em;
+        }
+
+        html.onetrust-enabled #onetrust-banner-sdk.ot-iab-2 #onetrust-button-group button {
+          box-sizing: border-box;
+          float: none;
+          flex: 1 1 0;
+          width: auto;
+          min-width: 0;
+          margin: 0;
+        }
+      }
+
+      /*
+        TCF template (EU/EEA/UK/CH), 897-1023px: the buttons are stacked as blocks with no
+        space between them (OneTrust only adds a vertical margin from 1024px). The gap uses
+        flex `gap` because the banner's custom CSS forces the Accept button's margins to 0 with
+        !important, so margins cannot space them evenly.
+      */
+      @media only screen and (min-width: 897px) and (max-width: 1023.98px) {
+        html.onetrust-enabled #onetrust-banner-sdk.ot-iab-2 #onetrust-button-group {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: 1em 0;
+        }
+
+        html.onetrust-enabled #onetrust-banner-sdk.ot-iab-2 #onetrust-button-group button {
+          margin: 0;
+        }
+      }
+
+      @media only screen and (min-width: 897px) {
+        /* Non-TCF templates: US/California and GDPR. */
+        html.onetrust-enabled #onetrust-banner-sdk:not(.ot-iab-2).vertical-align-content #onetrust-button-group-parent {
+          position: static;
+          transform: none;
+          padding-top: 0.25em;
+          padding-bottom: 1.25em;
+        }
+
+        /* US/California: keep the buttons clear of the close X on the right edge. */
+        html.onetrust-enabled
+          #onetrust-banner-sdk:not(.ot-iab-2):has(#onetrust-close-btn-container).vertical-align-content
+          #onetrust-button-group-parent {
+          padding-right: max(4%, 64px);
+        }
+
+        /*
+          US/California buttons: one per row, full width of the button column, same height and
+          a fixed gap. The gap uses flex `gap` because the banner's custom CSS forces the Accept
+          button's margins to 0 with !important, so margins cannot space them evenly.
+        */
+        html.onetrust-enabled #onetrust-banner-sdk:not(.ot-iab-2):has(#onetrust-close-btn-container) #onetrust-button-group {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          width: 100%;
+          margin: 1em 0 0;
+        }
+
+        html.onetrust-enabled
+          #onetrust-banner-sdk:not(.ot-iab-2):has(#onetrust-close-btn-container)
+          #onetrust-button-group
+          button {
+          box-sizing: border-box;
+          float: none;
+          width: 100%;
+          min-height: 42px;
+          margin: 0;
+          padding: 10px 12px;
+          font-size: 14px;
+          line-height: 1.2;
+        }
+
+        /* TCF template (EU/EEA/UK/CH). */
+        html.onetrust-enabled #onetrust-banner-sdk.ot-iab-2.vertical-align-content #onetrust-button-group-parent {
+          position: static;
+          transform: none;
+          padding-top: 1em;
+          padding-bottom: 1.25em;
+        }
+      }
+
+      /*
+        US/California, wide windows: there is room for all three buttons in one row, which is
+        also how OneTrust lays them out at this width, so only the sizing above is kept.
+      */
+      @media only screen and (min-width: 1280px) {
+        html.onetrust-enabled #onetrust-banner-sdk:not(.ot-iab-2):has(#onetrust-close-btn-container) #onetrust-button-group {
+          flex-direction: row;
+          align-items: stretch;
+        }
+
+        html.onetrust-enabled
+          #onetrust-banner-sdk:not(.ot-iab-2):has(#onetrust-close-btn-container)
+          #onetrust-button-group
+          button {
+          flex: 1 1 0;
+          width: auto;
+          min-width: 0;
+        }
+      }
+    </style>
+    <script>
+      function OptanonWrapper() {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event: 'OneTrustGroupsUpdated' });
+
+        // OneTrust has settled, so window.__tcfapi is now decidable: either a
+        // resolved CMP, or removed because TCF does not apply to this geo. Ad slots
+        // wait for this before requesting, because refreshing while the TCF stub is
+        // still unresolved makes GPT withhold the ad request indefinitely.
+        // Called again on every preference change; both lines are idempotent.
+        // See src/utils/consent.ts.
+        window.__cmpSettled = true;
+        if (window.__notifyCmpSettled) {
+          window.__notifyCmpSettled();
+        }
+
+        // Fires again on every preference change, which is how ad slots learn that a
+        // user opted out (or back in) mid-session.
+        if (window.__notifyConsentChanged) {
+          window.__notifyConsentChanged();
+        }
+      }
+
+      (function () {
+        // Matches the EMBED route (`/embed/:id?`, `/embed.html`) from src/router/index.ts.
+        // The Vue router isn't available yet at this point in the page load, so
+        // check the path directly instead.
+        if (window.location.pathname.startsWith('/embed')) return;
+
+        // Per-environment OneTrust data-domain-script IDs (defined here — this
+        // is the source of truth). Hostname patterns must match
+        // src/utils/environment.ts (isDevEnv/isStageEnv/isProdEnv).
+        var DEV_COOKIE_CONSENT_ID = '7de9306f-7fc7-47f0-907b-95ebc390de97';
+        var STG_COOKIE_CONSENT_ID = 'd08838de-e35e-4c2d-a598-712a02e962fe';
+        var PROD_COOKIE_CONSENT_ID = 'dbf5e348-ba11-40b1-b147-93cad7cc09b9';
+
+        var host = window.location.hostname.toLowerCase();
+        var domainScriptId;
+        if (
+          /^((local.)|(next.)|(embed-))*dev-3dwarehouse.sketchup.com/.test(host) ||
+          host === 'localdev.sketchup.com'
+        ) {
+          domainScriptId = DEV_COOKIE_CONSENT_ID;
+        } else if (/^((next.)|(embed-))*stg-3dwarehouse.sketchup.com/.test(host)) {
+          domainScriptId = STG_COOKIE_CONSENT_ID;
+        } else if (/^((next.)|(embed-))*3dwarehouse.sketchup.com/.test(host)) {
+          domainScriptId = PROD_COOKIE_CONSENT_ID;
+        }
+
+        if (!domainScriptId) return;
+
+        // Tells src/utils/consent.ts a consent tool is on its way. Without it (sandbox,
+        // localhost) nothing will ever remove the TCF stub above, so there is no point waiting
+        // for it to go.
+        window.__cmpExpected = true;
+
+        var autoBlock = document.createElement('script');
+        autoBlock.src = 'https://cdn.cookielaw.org/consent/' + domainScriptId + '/OtAutoBlock.js';
+        document.head.appendChild(autoBlock);
+
+        var sdkStub = document.createElement('script');
+        sdkStub.src = 'https://cdn.cookielaw.org/scripttemplates/otSDKStub.js';
+        sdkStub.charset = 'UTF-8';
+        sdkStub.setAttribute('data-domain-script', domainScriptId);
+        document.head.appendChild(sdkStub);
+      })();
+    </script>
+    <script async src="https://securepubads.g.doubleclick.net/tag/js/gpt.js"></script>
+    <script>
+      window.googletag = window.googletag || { cmd: [] };
+      window.googletag.cmd.push(function() {
+        // singleRequest: true is what actually turns on GPT's Single Request Architecture —
+        // called once here (not per ad slot component) so multiple slots on the same page get
+        // batched into a single request instead of each slot firing its own separate one.
+        //
+        // lazyLoad gates when GPT actually fires the network request/renders a fetched creative,
+        // based on viewport proximity — independent of, and unrelated to, when our own code calls
+        // refresh() (ad-request-queue.ts's batching is unchanged by this). fetchMarginPercent/
+        // renderMarginPercent/mobileScaling are Google's own sample starting values (request at 5
+        // screens away, render at 2, double both on mobile); the older PubAdsService
+        // enableLazyLoad() method is deprecated in favor of this unified setConfig() key. Ad slots in
+        // the Bento grid wait to enqueue their first request until they are within the same fetch
+        // margin (src/ads/ad-lazy-load.ts mirrors these numbers; a unit test keeps them equal).
+        // src/ads/ad-lazy-load-guard.ts turns lazy loading off on the homepage and Model Details routes.
+        window.googletag.setConfig({
+          singleRequest: true,
+          disableInitialLoad: true,
+          lazyLoad: {
+            fetchMarginPercent: 500,
+            renderMarginPercent: 200,
+            mobileScaling: 2.0,
+          },
+        });
+        window.googletag.enableServices();
+      });
+    </script>
+    <script>
+      if (window.location.pathname === '/index.html') {
+        // The client may be trying to reach /index.html, which doesn't exist.  Keep any query params intact.
+        let redirect = window.location.href.replace('/index.html', '/');
+        window.location.href = redirect;
+      }
+    </script>
+    <script>
+      if (isSketchupClient(navigator.userAgent)) {
+        const clientVersion = parseSketchUpVersion(navigator.userAgent);
+        if (clientVersion.major < lowestSupportedMajorVersion()) {
+          const redirect = window.location.origin + '/deprecated-client';
+          window.location.href = redirect;
+        }
+      }
+
+      function isSketchupClient(userAgent) {
+        let agent = userAgent.toLowerCase();
+        return agent.indexOf('sketchup') >= 0 && !(agent.indexOf('mxr mobile sketchup') >= 0);
+      }
+
+      function parseSketchUpVersion(userAgent) {
+        let version = {
+          major: undefined,
+          minor: undefined,
+        };
+
+        // Before 2017, the version string looked like 'SketchUp/14.0'. 2017 and
+        // later use 'SketchUp Pro/17.0' on Windows. We added a 'Pro' or 'Make'
+        // string after SketchUp. NOTE: The Mac might use the old or the new
+        // style.
+        let pattern = /SketchUp (Pro|Make)\/\d+\.\d+/i;
+        let matches = userAgent.match(pattern);
+
+        if (!matches || matches.length === 0) {
+          pattern = /SketchUp\/\d+\.\d+/i;
+          matches = userAgent.match(pattern);
+        }
+        if (matches && matches.length > 0) {
+          const suString = matches[0];
+          const versionString = suString.substring(suString.indexOf('/') + 1);
+          const versionParts = versionString.split('.');
+          let value = parseInt(versionParts[0], 10);
+          version.major = isNaN(value) ? undefined : value;
+          value = parseInt(versionParts[1], 10);
+          version.minor = isNaN(value) ? undefined : value;
+        }
+
+        return version;
+      }
+
+      function lowestSupportedMajorVersion() {
+        const today = new Date();
+        const baseYear = today.getFullYear() % 100;
+        const month = today.getMonth();
+
+        let supportedVersion = baseYear - (month < 1 ? 3 : 2);
+        if (supportedVersion < 0) {
+          supportedVersion += 100;
+        }
+        return supportedVersion;
+      }
+    </script>
+    <script type="module" crossorigin src="/assets/index-DmI2Ptmy.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-DAXXjFlN.js">
+    <link rel="modulepreload" crossorigin href="/assets/group-home-B0hUadqU.js">
+    <link rel="stylesheet" crossorigin href="/assets/group-home-C2mIl1Hn.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-bQq5tfKm.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- Everything inside #app is replaced when Vue loads.
+           Logo size is 100x115.42, so height is 1.1542xwidth.
+       -->
+      <div id="spinner" class="hide-spinner">
+        <div class="animation">
+          <img src="/images/3dw-logo.svg" />
+        </div>
+      </div>
+    </div>
+
+    <noscript>3DWarehouse requires Javascript to be enabled.</noscript>
+  </body>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function (event) {
+      document.getElementById('spinner').className = 'show-spinner';
+    });
+
+    window.__earlyPostMessages = [];
+    window.__earlyMessageListener = function (event) {
+      if (window.__earlyPostMessages) {
+        window.__earlyPostMessages.push(event.data);
+      }
+    };
+    window.addEventListener('message', window.__earlyMessageListener);
+  </script>
+
+</html>

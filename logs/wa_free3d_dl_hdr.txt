@@ -1,0 +1,22 @@
+HTTP/2 403 
+server: CloudFront
+date: Fri, 27 Nov 2026 12:22:30 GMT
+content-type: text/html;charset=utf-8
+content-length: 838
+x-datadome: protected
+accept-ch: Sec-CH-UA,Sec-CH-UA-Mobile,Sec-CH-UA-Platform,Sec-CH-UA-Arch,Sec-CH-UA-Full-Version-List,Sec-CH-UA-Model,Sec-CH-Device-Memory,Sec-CH-UA-Platform-Version,Sec-CH-UA-Form-Factors
+charset: utf-8
+cache-control: max-age=0, private, no-cache, no-store, must-revalidate
+pragma: no-cache
+access-control-allow-credentials: true
+access-control-expose-headers: x-dd-b, x-set-cookie
+access-control-allow-origin: https://free3d.com
+x-datadome-cid: AHrlqAAAAAMAH8tGuwM4M_IAUzAD-g==
+x-dd-b: 1
+set-cookie: datadome=hsfyuq6i4SIW2DiYnbGu9LUHgy35h9JsVf6iuGLzawUflbUz2FXG5VjLn_w7vO6y481udF5HxTXoLfNhqbn0g35rPvnv82jG4NigoUKG0fD7Z3IQ3tBTAOaUKmm6RY0R; Max-Age=31536000; Domain=.free3d.com; Path=/; Secure; SameSite=Lax
+x-cache: LambdaGeneratedResponse from cloudfront
+via: 1.1 0b770a6a3924f24170b847f10c0b970c.cloudfront.net (CloudFront)
+x-amz-cf-pop: MAD53-P8
+alt-svc: h3=":443"; ma=86400
+x-amz-cf-id: 5ERx03t24T7AHKncVPSrJ7BNtwozrWnoN7BaK_cPzpWAJiSSsFbAnA==
+

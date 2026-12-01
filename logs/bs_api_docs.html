@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html class="h-full scroll-smooth" lang="en">
+  <head>
+    <title>API &amp; MCP Reference | BlendSwap Developers</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="Reference for the BlendSwap catalog API and MCP server: authentication, endpoints, filters, credit-metered downloads, errors, rate limits, and MCP tools.">
+    
+      <meta name="turbo-visit-control" content="reload">
+      <meta name="bs-turbo-drive" content="off">
+      <meta name="turbo-cache-control" content="no-cache">
+    <link rel="canonical" href="https://blendswap.com/3d-mcp-api/docs">
+    <meta property="og:site_name" content="BlendSwap">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="API &amp; MCP Reference | BlendSwap Developers">
+    <meta property="og:description" content="Reference for the BlendSwap catalog API and MCP server: authentication, endpoints, filters, credit-metered downloads, errors, rate limits, and MCP tools.">
+    <meta property="og:url" content="https://blendswap.com/3d-mcp-api/docs">
+    <meta property="og:image" content="https://blendswap.com/android-chrome-512x512.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="BlendSwap">
+    <meta name="csrf-param" content="authenticity_token" />
+<meta name="csrf-token" content="wQYGjuavNQHKAHIALCEpjXLTKmCrGOij8_FR62pecUCjClQSJA6486BAT5PjbgTZMKYnl5QzH683ARrduOv3fA" />
+    
+    <link rel="alternate" type="application/atom+xml" title="BlendSwap News" href="https://blendswap.com/news.atom" />
+    
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+
+    <link rel="stylesheet" href="/assets/application-bf8e2fb2.css" data-turbo-track="reload" />
+<link rel="stylesheet" href="/assets/tailwind-f5cb3607.css" data-turbo-track="reload" />
+    <script type="importmap" data-turbo-track="reload">{
+  "imports": {
+    "application": "/assets/application-087e243c.js",
+    "meta_tracking": "/assets/meta_tracking-fb5b1749.js",
+    "cf_email_decode": "/assets/cf_email_decode-e485a5dc.js",
+    "asset_events": "/assets/asset_events-bf6e3d5f.js",
+    "@hotwired/turbo-rails": "/assets/turbo.min-9fd88cd5.js",
+    "@hotwired/stimulus": "/assets/stimulus.min-4b1e420e.js",
+    "@hotwired/stimulus-loading": "/assets/stimulus-loading-1fc53fe7.js",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+    "three/addons/controls/OrbitControls.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js",
+    "three/addons/environments/RoomEnvironment.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js",
+    "three/addons/loaders/RGBELoader.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/RGBELoader.js",
+    "three/addons/loaders/GLTFLoader.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js",
+    "three/addons/loaders/OBJLoader.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/OBJLoader.js",
+    "three/addons/loaders/STLLoader.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/STLLoader.js",
+    "three/addons/utils/BufferGeometryUtils.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js",
+    "three/addons/exporters/OBJExporter.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/OBJExporter.js",
+    "three/addons/exporters/STLExporter.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/STLExporter.js",
+    "three/addons/exporters/GLTFExporter.js": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/GLTFExporter.js",
+    "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm",
+    "fzstd": "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/+esm",
+    "chart.js": "https://cdn.jsdelivr.net/npm/chart.js@4.4.6/auto/+esm",
+    "/npm/@kurkle/color@0.3.2/+esm": "https://cdn.jsdelivr.net/npm/@kurkle/color@0.3.2/+esm",
+    "sortablejs": "https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/+esm",
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react,react-dom",
+    "htm": "https://esm.sh/htm@3.1.1",
+    "htm/react": "https://esm.sh/htm@3.1.1/react?external=react,htm",
+    "motion_preview": "/assets/motion_preview-de66b145.js",
+    "material_preview": "/assets/material_preview-8ff43a01.js",
+    "mesh_preview": "/assets/mesh_preview-35eaa723.js",
+    "controllers/adblock_wall_controller": "/assets/controllers/adblock_wall_controller-9c46f964.js",
+    "controllers/ai_compose_controller": "/assets/controllers/ai_compose_controller-429c6ae3.js",
+    "controllers/application": "/assets/controllers/application-3affb389.js",
+    "controllers/asset_view_controller": "/assets/controllers/asset_view_controller-ec350203.js",
+    "controllers/attachment_input_controller": "/assets/controllers/attachment_input_controller-e2aa8677.js",
+    "controllers/auto_dismiss_controller": "/assets/controllers/auto_dismiss_controller-00e2cdf1.js",
+    "controllers/blend_viewer_controller": "/assets/controllers/blend_viewer_controller-46974b27.js",
+    "controllers/blender_version_format_controller": "/assets/controllers/blender_version_format_controller-5d6531c2.js",
+    "controllers/card_source_controller": "/assets/controllers/card_source_controller-982d1f3b.js",
+    "controllers/category_bar_controller": "/assets/controllers/category_bar_controller-4c8ea5c4.js",
+    "controllers/chart_controller": "/assets/controllers/chart_controller-2ae40d22.js",
+    "controllers/check_all_controller": "/assets/controllers/check_all_controller-f80dfa90.js",
+    "controllers/clipboard_controller": "/assets/controllers/clipboard_controller-dfcab1ce.js",
+    "controllers/collapse_controller": "/assets/controllers/collapse_controller-e199a968.js",
+    "controllers/confirm_match_controller": "/assets/controllers/confirm_match_controller-2f7e4631.js",
+    "controllers/convert_controller": "/assets/controllers/convert_controller-80fd7f2d.js",
+    "controllers/credit_reward_controller": "/assets/controllers/credit_reward_controller-591d6723.js",
+    "controllers/deferred_form_controller": "/assets/controllers/deferred_form_controller-00c7235d.js",
+    "controllers/download_button_controller": "/assets/controllers/download_button_controller-a07c0e68.js",
+    "controllers/download_delay_controller": "/assets/controllers/download_delay_controller-751b4c83.js",
+    "controllers/dropdown_controller": "/assets/controllers/dropdown_controller-9eb90c00.js",
+    "controllers/dropzone_controller": "/assets/controllers/dropzone_controller-bc4bae4a.js",
+    "controllers/expandable_controller": "/assets/controllers/expandable_controller-025c26b8.js",
+    "controllers/explicit_controller": "/assets/controllers/explicit_controller-3baa988d.js",
+    "controllers/frame_poll_controller": "/assets/controllers/frame_poll_controller-d14122b8.js",
+    "controllers/gallery_controller": "/assets/controllers/gallery_controller-770f33cf.js",
+    "controllers/hero_scene_controller": "/assets/controllers/hero_scene_controller-1b4602f0.js",
+    "controllers/in_view_controller": "/assets/controllers/in_view_controller-54f337b6.js",
+    "controllers": "/assets/controllers/index-ee64e1f1.js",
+    "controllers/material_preview_controller": "/assets/controllers/material_preview_controller-3b5694ed.js",
+    "controllers/mesh_viewer_controller": "/assets/controllers/mesh_viewer_controller-a3db9a63.js",
+    "controllers/message_poll_controller": "/assets/controllers/message_poll_controller-ee5b1711.js",
+    "controllers/mixamo_rig_controller": "/assets/controllers/mixamo_rig_controller-2e60740a.js",
+    "controllers/mobile_nav_controller": "/assets/controllers/mobile_nav_controller-3aae41c7.js",
+    "controllers/modal_controller": "/assets/controllers/modal_controller-544b6786.js",
+    "controllers/nav_mode_controller": "/assets/controllers/nav_mode_controller-9f7c4dfb.js",
+    "controllers/navbar_controller": "/assets/controllers/navbar_controller-7b188c47.js",
+    "controllers/obfuscated_controller": "/assets/controllers/obfuscated_controller-2f7169c0.js",
+    "controllers/popover_controller": "/assets/controllers/popover_controller-b982ebdf.js",
+    "controllers/remove_row_controller": "/assets/controllers/remove_row_controller-188b7e58.js",
+    "controllers/sortable_controller": "/assets/controllers/sortable_controller-8bff8f26.js",
+    "controllers/spotlight_controller": "/assets/controllers/spotlight_controller-9b3316f4.js",
+    "controllers/studio_feedback_controller": "/assets/controllers/studio_feedback_controller-9dc7fb65.js",
+    "controllers/studio_promo_controller": "/assets/controllers/studio_promo_controller-d35073ba.js",
+    "controllers/submit_for_review_controller": "/assets/controllers/submit_for_review_controller-ca043e16.js",
+    "controllers/support_list_controller": "/assets/controllers/support_list_controller-6190a1dd.js",
+    "controllers/support_widget_controller": "/assets/controllers/support_widget_controller-7d79cd8e.js",
+    "controllers/tag_input_controller": "/assets/controllers/tag_input_controller-274f61ce.js",
+    "controllers/tag_suggestions_controller": "/assets/controllers/tag_suggestions_controller-4248a473.js",
+    "controllers/ticket_fade_controller": "/assets/controllers/ticket_fade_controller-d8f2d537.js",
+    "controllers/toggle_switch_controller": "/assets/controllers/toggle_switch_controller-cb84d2df.js",
+    "controllers/track_controller": "/assets/controllers/track_controller-2559bc19.js",
+    "controllers/turnstile_controller": "/assets/controllers/turnstile_controller-915d84c2.js",
+    "controllers/turnstile_relay_controller": "/assets/controllers/turnstile_relay_controller-19db1ec8.js",
+    "controllers/unsubscribe_form_controller": "/assets/controllers/unsubscribe_form_controller-542ea8b2.js",
+    "controllers/username_check_controller": "/assets/controllers/username_check_controller-a95147f6.js",
+    "controllers/viewer_controller": "/assets/controllers/viewer_controller-6a1c75d2.js",
+    "blend/convert": "/assets/blend/convert-cb81425c.js",
+    "blend/decompress": "/assets/blend/decompress-fd4d87cd.js",
+    "blend/mesh": "/assets/blend/mesh-7b6879ea.js",
+    "blend/reader": "/assets/blend/reader-8e1c1f17.js",
+    "blend/sdna": "/assets/blend/sdna-5105d531.js",
+    "blend/to_three": "/assets/blend/to_three-19903182.js",
+    "blend/viewer": "/assets/blend/viewer-b4979b2e.js",
+    "motion_studio/api": "/assets/motion_studio/api-86808e05.js",
+    "motion_studio": "/assets/motion_studio/index-2e3cf408.js",
+    "motion_studio/studio": "/assets/motion_studio/studio-68d4c81a.js",
+    "texture_studio/api": "/assets/texture_studio/api-43aa5853.js",
+    "texture_studio": "/assets/texture_studio/index-e96eb2c6.js",
+    "texture_studio/studio": "/assets/texture_studio/studio-84a40663.js",
+    "upscale_studio/api": "/assets/upscale_studio/api-04623dc2.js",
+    "upscale_studio": "/assets/upscale_studio/index-a977b998.js",
+    "upscale_studio/studio": "/assets/upscale_studio/studio-873b9f5c.js",
+    "render_studio/api": "/assets/render_studio/api-5f95cc4e.js",
+    "render_studio": "/assets/render_studio/index-afbe5b55.js",
+    "render_studio/studio": "/assets/render_studio/studio-fc8276d6.js",
+    "retopo_studio/api": "/assets/retopo_studio/api-7da57188.js",
+    "retopo_studio": "/assets/retopo_studio/index-e09fb67b.js",
+    "retopo_studio/studio": "/assets/retopo_studio/studio-c6814759.js",
+    "studio_shared/engine_picker": "/assets/studio_shared/engine_picker-0c3a819b.js"
+  }
+}</script>
+<link rel="modulepreload" href="/assets/application-087e243c.js">
+<link rel="modulepreload" href="/assets/meta_tracking-fb5b1749.js">
+<link rel="modulepreload" href="/assets/cf_email_decode-e485a5dc.js">
+<link rel="modulepreload" href="/assets/asset_events-bf6e3d5f.js">
+<link rel="modulepreload" href="/assets/turbo.min-9fd88cd5.js">
+<link rel="modulepreload" href="/assets/stimulus.min-4b1e420e.js">
+<link rel="modulepreload" href="/assets/stimulus-loading-1fc53fe7.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/RGBELoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/OBJLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/STLLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/OBJExporter.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/STLExporter.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/exporters/GLTFExporter.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/fzstd@0.1.1/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/auto/+esm">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/+esm">
+<link rel="modulepreload" href="https://esm.sh/react@18.3.1">
+<link rel="modulepreload" href="https://esm.sh/react-dom@18.3.1?external=react">
+<link rel="modulepreload" href="https://esm.sh/react-dom@18.3.1/client?external=react,react-dom">
+<link rel="modulepreload" href="https://esm.sh/htm@3.1.1">
+<link rel="modulepreload" href="https://esm.sh/htm@3.1.1/react?external=react,htm">
+<link rel="modulepreload" href="/assets/motion_preview-de66b145.js">
+<link rel="modulepreload" href="/assets/material_preview-8ff43a01.js">
+<link rel="modulepreload" href="/assets/mesh_preview-35eaa723.js">
+<link rel="modulepreload" href="/assets/controllers/adblock_wall_controller-9c46f964.js">
+<link rel="modulepreload" href="/assets/controllers/ai_compose_controller-429c6ae3.js">
+<link rel="modulepreload" href="/assets/controllers/application-3affb389.js">
+<link rel="modulepreload" href="/assets/controllers/asset_view_controller-ec350203.js">
+<link rel="modulepreload" href="/assets/controllers/attachment_input_controller-e2aa8677.js">
+<link rel="modulepreload" href="/assets/controllers/auto_dismiss_controller-00e2cdf1.js">
+<link rel="modulepreload" href="/assets/controllers/blend_viewer_controller-46974b27.js">
+<link rel="modulepreload" href="/assets/controllers/blender_version_format_controller-5d6531c2.js">
+<link rel="modulepreload" href="/assets/controllers/card_source_controller-982d1f3b.js">
+<link rel="modulepreload" href="/assets/controllers/category_bar_controller-4c8ea5c4.js">
+<link rel="modulepreload" href="/assets/controllers/chart_controller-2ae40d22.js">
+<link rel="modulepreload" href="/assets/controllers/check_all_controller-f80dfa90.js">
+<link rel="modulepreload" href="/assets/controllers/clipboard_controller-dfcab1ce.js">
+<link rel="modulepreload" href="/assets/controllers/collapse_controller-e199a968.js">
+<link rel="modulepreload" href="/assets/controllers/confirm_match_controller-2f7e4631.js">
+<link rel="modulepreload" href="/assets/controllers/convert_controller-80fd7f2d.js">
+<link rel="modulepreload" href="/assets/controllers/credit_reward_controller-591d6723.js">
+<link rel="modulepreload" href="/assets/controllers/deferred_form_controller-00c7235d.js">
+<link rel="modulepreload" href="/assets/controllers/download_button_controller-a07c0e68.js">
+<link rel="modulepreload" href="/assets/controllers/download_delay_controller-751b4c83.js">
+<link rel="modulepreload" href="/assets/controllers/dropdown_controller-9eb90c00.js">
+<link rel="modulepreload" href="/assets/controllers/dropzone_controller-bc4bae4a.js">
+<link rel="modulepreload" href="/assets/controllers/expandable_controller-025c26b8.js">
+<link rel="modulepreload" href="/assets/controllers/explicit_controller-3baa988d.js">
+<link rel="modulepreload" href="/assets/controllers/frame_poll_controller-d14122b8.js">
+<link rel="modulepreload" href="/assets/controllers/gallery_controller-770f33cf.js">
+<link rel="modulepreload" href="/assets/controllers/hero_scene_controller-1b4602f0.js">
+<link rel="modulepreload" href="/assets/controllers/in_view_controller-54f337b6.js">
+<link rel="modulepreload" href="/assets/controllers/index-ee64e1f1.js">
+<link rel="modulepreload" href="/assets/controllers/material_preview_controller-3b5694ed.js">
+<link rel="modulepreload" href="/assets/controllers/mesh_viewer_controller-a3db9a63.js">
+<link rel="modulepreload" href="/assets/controllers/message_poll_controller-ee5b1711.js">
+<link rel="modulepreload" href="/assets/controllers/mixamo_rig_controller-2e60740a.js">
+<link rel="modulepreload" href="/assets/controllers/mobile_nav_controller-3aae41c7.js">
+<link rel="modulepreload" href="/assets/controllers/modal_controller-544b6786.js">
+<link rel="modulepreload" href="/assets/controllers/nav_mode_controller-9f7c4dfb.js">
+<link rel="modulepreload" href="/assets/controllers/navbar_controller-7b188c47.js">
+<link rel="modulepreload" href="/assets/controllers/obfuscated_controller-2f7169c0.js">
+<link rel="modulepreload" href="/assets/controllers/popover_controller-b982ebdf.js">
+<link rel="modulepreload" href="/assets/controllers/remove_row_controller-188b7e58.js">
+<link rel="modulepreload" href="/assets/controllers/sortable_controller-8bff8f26.js">
+<link rel="modulepreload" href="/assets/controllers/spotlight_controller-9b3316f4.js">
+<link rel="modulepreload" href="/assets/controllers/studio_feedback_controller-9dc7fb65.js">
+<link rel="modulepreload" href="/assets/controllers/studio_promo_controller-d35073ba.js">
+<link rel="modulepreload" href="/assets/controllers/submit_for_review_controller-ca043e16.js">
+<link rel="modulepreload" href="/assets/controllers/support_list_controller-6190a1dd.js">
+<link rel="modulepreload" href="/assets/controllers/support_widget_controller-7d79cd8e.js">
+<link rel="modulepreload" href="/assets/controllers/tag_input_controller-274f61ce.js">
+<link rel="modulepreload" href="/assets/controllers/tag_suggestions_controller-4248a473.js">
+<link rel="modulepreload" href="/assets/controllers/ticket_fade_controller-d8f2d537.js">
+<link rel="modulepreload" href="/assets/controllers/toggle_switch_controller-cb84d2df.js">
+<link rel="modulepreload" href="/assets/controllers/track_controller-2559bc19.js">
+<link rel="modulepreload" href="/assets/controllers/turnstile_controller-915d84c2.js">
+<link rel="modulepreload" href="/assets/controllers/turnstile_relay_controller-19db1ec8.js">
+<link rel="modulepreload" href="/assets/controllers/unsubscribe_form_controller-542ea8b2.js">
+<link rel="modulepreload" href="/assets/controllers/username_check_controller-a95147f6.js">
+<link rel="modulepreload" href="/assets/controllers/viewer_controller-6a1c75d2.js">
+<link rel="modulepreload" href="/assets/blend/convert-cb81425c.js">
+<link rel="modulepreload" href="/assets/blend/decompress-fd4d87cd.js">
+<link rel="modulepreload" href="/assets/blend/mesh-7b6879ea.js">
+<link rel="modulepreload" href="/assets/blend/reader-8e1c1f17.js">
+<link rel="modulepreload" href="/assets/blend/sdna-5105d531.js">
+<link rel="modulepreload" href="/assets/blend/to_three-19903182.js">
+<link rel="modulepreload" href="/assets/blend/viewer-b4979b2e.js">
+<link rel="modulepreload" href="/assets/motion_studio/api-86808e05.js">
+<link rel="modulepreload" href="/assets/motion_studio/index-2e3cf408.js">
+<link rel="modulepreload" href="/assets/motion_studio/studio-68d4c81a.js">
+<link rel="modulepreload" href="/assets/texture_studio/api-43aa5853.js">
+<link rel="modulepreload" href="/assets/texture_studio/index-e96eb2c6.js">
+<link rel="modulepreload" href="/assets/texture_studio/studio-84a40663.js">
+<link rel="modulepreload" href="/assets/upscale_studio/api-04623dc2.js">
+<link rel="modulepreload" href="/assets/upscale_studio/index-a977b998.js">
+<link rel="modulepreload" href="/assets/upscale_studio/studio-873b9f5c.js">
+<link rel="modulepreload" href="/assets/render_studio/api-5f95cc4e.js">
+<link rel="modulepreload" href="/assets/render_studio/index-afbe5b55.js">
+<link rel="modulepreload" href="/assets/render_studio/studio-fc8276d6.js">
+<link rel="modulepreload" href="/assets/retopo_studio/api-7da57188.js">
+<link rel="modulepreload" href="/assets/retopo_studio/index-e09fb67b.js">
+<link rel="modulepreload" href="/assets/retopo_studio/studio-c6814759.js">
+<link rel="modulepreload" href="/assets/studio_shared/engine_picker-0c3a819b.js">
+<script type="module">import "application"</script>
+
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){ dataLayer.push(arguments); }
+      window.gtag = gtag;
+
+      gtag('consent', 'default', {
+        'region': ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH"],
+        'ad_storage': 'denied',
+        'ad_user_data': 'denied',
+        'ad_personalization': 'denied',
+        'analytics_storage': 'denied',
+        'wait_for_update': 500
+      });
+      gtag('consent', 'default', {
+        'ad_storage': 'granted',
+        'ad_user_data': 'granted',
+        'ad_personalization': 'granted',
+        'analytics_storage': 'granted'
+      });
+      gtag('set', 'ads_data_redaction', true);
+    </script>
+
+
+      <!-- Google tag (gtag.js) -->
+      <script async src="https://www.googletagmanager.com/gtag/js?id=G-BWQHK9DYYS"></script>
+      <script>
+        gtag('js', new Date());
+        gtag('config', 'G-BWQHK9DYYS');
+      </script>
+  </head>
+
+  <body class="h-full font-sans antialiased bg-white text-gray-900"><a href="https://blendswap.com/cdn-cgi/content?id=bdoCg7uIoG0PraEeO_cBDlwY8h8WfVHqSVN9iL3G1q4-1795778872.0762444-1.2.1.1-4ooHYKHxul7gKtstzqQK82MCjleaykOPU3TU0U_CviaYeLKDEmGSd51nKsi8Bu9A" aria-hidden="true" rel="nofollow noopener" style="display: none !important; visibility: hidden !important"></a>
+    <nav class="bg-white border-b border-gray-200 sticky top-0 z-50" data-controller="navbar">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <div class="flex items-center gap-8">
+            <a class="flex items-center gap-2 shrink-0" href="/">
+              <img class="h-8 w-8" alt="BlendSwap logo" src="/assets/logo-roundel-2cad3e78.svg" />
+              <span class="text-xl font-bold text-gray-900">BlendSwap</span>
+</a>
+            <div class="hidden md:flex items-center gap-6">
+              <a class="inline-flex items-center gap-1 text-sm transition text-gray-600 font-medium hover:text-gray-900" href="/3d">Free</a>
+              <a class="inline-flex items-center gap-1 text-sm transition text-gray-600 font-medium hover:text-gray-900" href="/market">Market</a>
+              <a class="inline-flex items-center gap-1 text-sm transition text-gray-600 font-medium hover:text-gray-900" href="/plans">Plans</a>
+              <span class="hidden lg:inline-flex"><a class="inline-flex items-center gap-1 text-sm transition text-gray-900 font-semibold" aria-current="page" href="/3d-mcp-api">MCP &amp; API</a></span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <div class="hidden sm:block">
+              <form data-header-search="true" action="/search" accept-charset="UTF-8" method="get">
+                <div class="flex items-center border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-brand-500">
+                  <input type="text" name="keyword" placeholder="Search assets..." value=""
+                    class="w-48 lg:w-64 pl-3 pr-2 py-1.5 text-sm bg-transparent border-none focus:outline-none focus:ring-0">
+                  <svg class="w-4 h-4 mr-2.5 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                  </svg>
+                </div>
+</form>            </div>
+
+              <a class="text-sm font-medium text-gray-600 hover:text-gray-900" href="/login">Log In</a>
+              <a class="text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 px-4 py-1.5 rounded-lg transition" href="/register">Register</a>
+
+            <button class="md:hidden p-2 text-gray-600" data-action="click->navbar#toggleMobile" data-navbar-target="hamburger">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="md:hidden hidden border-t border-gray-200" data-navbar-target="mobileMenu">
+        <div class="px-4 py-3 space-y-2">
+          <form class="mb-3" data-header-search="true" action="/search" accept-charset="UTF-8" method="get">
+            <div class="flex items-center border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-brand-500">
+              <input type="text" name="keyword" placeholder="Search assets..."
+                class="w-full pl-3 pr-2 py-2 text-sm bg-transparent border-none focus:outline-none focus:ring-0">
+              <svg class="w-4 h-4 mr-2.5 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+            </div>
+</form>          <a class="flex py-2 items-center gap-1 text-sm transition text-gray-600 font-medium hover:text-gray-900" href="/3d">Free</a>
+          <a class="flex py-2 items-center gap-1 text-sm transition text-gray-600 font-medium hover:text-gray-900" href="/market">Market</a>
+          <a class="flex py-2 items-center gap-1 text-sm transition text-gray-600 font-medium hover:text-gray-900" href="/plans">Plans</a>
+          <a class="flex py-2 items-center gap-1 text-sm transition text-gray-900 font-semibold" aria-current="page" href="/3d-mcp-api">MCP &amp; API</a>
+
+          <div class="border-t border-gray-200 pt-3 mt-3">
+              <div class="flex items-center gap-3">
+                <a class="flex-1 text-center text-sm font-medium text-gray-600 border border-gray-300 rounded-lg py-2 hover:bg-gray-50" href="/login">Log In</a>
+                <a class="flex-1 text-center text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 rounded-lg py-2 transition" href="/register">Register</a>
+              </div>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <turbo-frame id="flash">
+</turbo-frame>
+
+    </div>
+
+    <main class="min-h-screen">
+      
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:grid lg:grid-cols-[200px_1fr] lg:gap-12">
+  <nav class="hidden lg:block sticky top-24 self-start text-sm">
+    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">On this page</p>
+    <ul class="space-y-1.5">
+        <li><a href="#overview" class="text-gray-600 hover:text-brand-600">Overview</a></li>
+        <li><a href="#auth" class="text-gray-600 hover:text-brand-600">Authentication</a></li>
+        <li><a href="#endpoints" class="text-gray-600 hover:text-brand-600">Endpoints</a></li>
+        <li><a href="#filters" class="text-gray-600 hover:text-brand-600">Filters</a></li>
+        <li><a href="#downloads" class="text-gray-600 hover:text-brand-600">Downloads</a></li>
+        <li><a href="#studio" class="text-gray-600 hover:text-brand-600">Studio tools</a></li>
+        <li><a href="#uploads" class="text-gray-600 hover:text-brand-600">Uploads</a></li>
+        <li><a href="#errors" class="text-gray-600 hover:text-brand-600">Errors</a></li>
+        <li><a href="#limits" class="text-gray-600 hover:text-brand-600">Rate limits</a></li>
+        <li><a href="#mcp" class="text-gray-600 hover:text-brand-600">MCP server</a></li>
+        <li><a href="#licenses" class="text-gray-600 hover:text-brand-600">Licenses</a></li>
+    </ul>
+    <p class="mt-6"><a class="text-gray-500 hover:text-brand-600" href="/3d-mcp-api">← Developers</a></p>
+  </nav>
+
+  <article class="min-w-0 space-y-14">
+    <header>
+      <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand-600 mb-3">Reference</p>
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">Catalog API and MCP server</h1>
+      <p class="mt-3 text-gray-600 leading-relaxed max-w-2xl">
+        JSON over HTTPS at <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">https://blendswap.com/api/v1</code>, and the same operations as MCP tools at
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">https://blendswap.com/api/mcp</code>. One key, one credit balance, three things to do: pull assets down,
+        publish new ones, and run the Studio tools.
+      </p>
+    </header>
+
+    <section id="overview" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Overview</h2>
+      <div class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th class="text-left px-4 py-2.5 font-medium">What</th><th class="text-left px-4 py-2.5 font-medium">Cost</th><th class="text-left px-4 py-2.5 font-medium">REST</th><th class="text-left px-4 py-2.5 font-medium">MCP</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700"><a href="#downloads" class="font-medium text-brand-600 hover:underline">Download Blender assets</a></td>
+                <td class="px-4 py-3 align-top text-gray-700">Search free · 7/day free, then 10 credits</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET /assets, GET /assets/:id, POST /downloads</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">search_assets, get_asset, download_asset</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700"><a href="#uploads" class="font-medium text-brand-600 hover:underline">Share with the community, or list for sale</a></td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST /uploads, POST /uploads/:id/files, POST /uploads/:id/images, POST /uploads/:id/submit</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">REST only (binary uploads)</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700"><a href="#studio" class="font-medium text-brand-600 hover:underline">Run Studio tools</a></td>
+                <td class="px-4 py-3 align-top text-gray-700">Charged at create, no free trial</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET /studio/tools, POST /studio/quotes, POST /studio/generations</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">list_studio_tools, quote_generation, create_generation, get_generation</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700"><a href="#auth" class="font-medium text-brand-600 hover:underline">Check your account</a></td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET /me, GET /licenses, GET /categories</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">get_balance</td>
+              </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Every path above is relative to <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">https://blendswap.com/api/v1</code>. Responses are JSON; list endpoints use
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "data": [...], "pagination": {...} }</code> and single records use <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "data": {...} }</code>.
+        Errors are <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "error": "&lt;machine_key&gt;", "message": "&lt;human text&gt;" }</code> with the status codes listed under Errors.
+      </p>
+    </section>
+
+    <section id="auth" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Authentication</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Create a key at <a class="font-medium text-brand-600 hover:underline" href="/dashboard/api">/dashboard/api</a>
+        (confirmed email required, up to 5 active keys). Send it as a bearer token:
+      </p>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>Authorization: Bearer bsk_live_...</code></pre>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Clients that cannot set custom headers may pass the key as
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">?key=bsk_live_...</code>. Treat that URL as a secret. A browser session cookie is never accepted.
+        Revoke a key from the dashboard at any time; requests with a revoked key get <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">401</code>.
+      </p>
+    </section>
+
+    <section id="endpoints" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Endpoints</h2>
+      <div class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th class="text-left px-4 py-2.5 font-medium">Method</th><th class="text-left px-4 py-2.5 font-medium">Path</th><th class="text-left px-4 py-2.5 font-medium">Cost</th><th class="text-left px-4 py-2.5 font-medium">What it does</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/assets</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Search and filter the catalog. Paginated, 25 per page by default, 100 max.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/assets/:id</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Full metadata for one asset, including its downloadable files.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/assets/:id/files</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">The asset&#39;s live files: format, size, Blender version, render engine, ids.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/downloads</td>
+                <td class="px-4 py-3 align-top text-gray-700">10 credits after the free allowance</td>
+                <td class="px-4 py-3 align-top text-gray-700">A download URL (valid 1 hour) for one file. Body: { asset_id, file_id? }.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/licenses</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">License keys, display names, and URLs.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/categories</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Subject categories of the 3D Model type, with slugs for the category filter.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/me</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Your key, credit balance, and free downloads left today.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/mcp</td>
+                <td class="px-4 py-3 align-top text-gray-700">Per tool</td>
+                <td class="px-4 py-3 align-top text-gray-700">MCP server over the same catalog (stateless Streamable HTTP).</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/studio/tools</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Studio tools (animate, texture, upscale, retopo, cleanup, render): parameters and credit price tables.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/studio/quotes</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Exact credit price for a tool + params, without spending. Body: { tool, params }.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/studio/sources</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Multipart upload of an input (kind=mesh|image|map|scene) for retopo, cleanup, upscale, image-to-material, or Blender rendering.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/studio/generations</td>
+                <td class="px-4 py-3 align-top text-gray-700">Charged at create (see quotes)</td>
+                <td class="px-4 py-3 align-top text-gray-700">Start a generation. No free trial through the API; one in progress per account (409 otherwise). Body: { tool, params }.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/studio/generations/:id</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Status and presigned outputs. Add ?wait=&lt;0..20&gt; seconds to block until it finishes.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/uploads</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Create a draft asset: title, description, asset_type, license (CC/GAL), category slug, tags.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/uploads/:id/files</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Multipart file=&lt;.blend|.zip|.fbx|.obj|.glb|...&gt; plus optional software, software_version, renderer.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/uploads/:id/images</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Multipart image=&lt;jpeg|png|webp|gif&gt;; the first becomes the cover.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">POST</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/uploads/:id/submit</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Submit the draft for review (needs one file and one image). No edits after submit.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">GET</td>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">/api/v1/uploads(/:id)</td>
+                <td class="px-4 py-3 align-top text-gray-700">Free</td>
+                <td class="px-4 py-3 align-top text-gray-700">Your submitted assets with review state (draft, in_review, online, rejected, offline).</td>
+              </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-gray-600 leading-relaxed">List responses use the envelope
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "data": [...], "pagination": { "page", "pages", "count", "per_page" } }</code>;
+        single records use <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "data": {...} }</code>. Only online, free assets are visible.
+      </p>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Every asset returned by REST or MCP includes an <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">author</code> key containing the uploader's
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">id</code>, <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">username</code>, and public profile <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">url</code>.
+        Search and show payloads also include <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">blender_versions</code> and
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">size_bytes</code> (the first live file, which is what a download without
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">file_id</code> returns). Preview images are not part of search or metadata; they come with the download.
+      </p>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  "id": 12345,
+  "title": "Low Poly Chair",
+  "url": "https://blendswap.com/blend/12345",
+  "description": "A simple chair...",
+  "asset_type": "model_3d",
+  "asset_type_label": "3D Model",
+  "license": { "key": "cc0", "name": "CC0", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "license_source": "uploader_declared" },
+  "license_source": "uploader_declared",
+  "tags": ["chair", "furniture", "low poly"],
+  "category": { "id": 7, "name": "Furniture", "slug": "furniture" },
+  "author": { "id": 42, "username": "maker", "url": "https://blendswap.com/profile/42" },
+  "counts": { "downloads": 1200, "likes": 34, "comments": 3 },
+  "explicit": false,
+  "blender_versions": ["4.2"],
+  "size_bytes": 2048000,
+  "created_at": "2026-05-12T10:00:00Z",
+  "files": [
+    { "id": 9001, "format": "blender", "format_label": "Blender", "size_bytes": 2048000,
+      "software_version": "4.2", "render_engine": "cycles", "render_engine_label": "Cycles",
+      "render_engine_version": null, "filename": "Low Poly Chair.blend", "position": 0 }
+  ]
+}</code></pre>
+    </section>
+
+    <section id="filters" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Filters for GET /api/v1/assets</h2>
+      <div class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">q</td><td class="px-4 py-3 align-top text-gray-700">Full-text search over title, description and tags. Web search syntax ("low poly" -car).</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">author</td><td class="px-4 py-3 align-top text-gray-700">An uploader's username, case-insensitive. Returns only that author's assets.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">license</td><td class="px-4 py-3 align-top text-gray-700">Comma-separated: cc0, cc_by, cc_by_sa, cc_by_nd, cc_by_nc, cc_by_nc_sa, cc_by_nc_nd, gal, commercial. Legacy forms like CC-BY-SA also work.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">type</td><td class="px-4 py-3 align-top text-gray-700">Comma-separated: model_3d, material, tool, hdri, simulation, theme, addon.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">format</td><td class="px-4 py-3 align-top text-gray-700">Comma-separated file formats the asset must include: blender, texture, fbx, gltf, obj, stl, usd, usdz, other.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">category</td><td class="px-4 py-3 align-top text-gray-700">A category slug from <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">/api/v1/categories</code> (3D models only).</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">tag</td><td class="px-4 py-3 align-top text-gray-700">One exact tag, case-insensitive.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">blender_version</td><td class="px-4 py-3 align-top text-gray-700">Exact version of a Blender file, for example 4.2.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">render_engine</td><td class="px-4 py-3 align-top text-gray-700">cycles, eevee, workbench, blender_internal, redshift, octane, vray, arnold, corona, karma, luxrender, yafaray, appleseed, mitsuba, other.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">sort</td><td class="px-4 py-3 align-top text-gray-700">newest, downloads, likes (default newest).</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">page, per_page</td><td class="px-4 py-3 align-top text-gray-700">1-based page; per_page defaults to 25, max 100. A page past the end returns empty data.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-gray-600">An unknown value returns <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">422 invalid_request</code>.</p>
+    </section>
+
+    <section id="downloads" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">POST /api/v1/downloads</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Body <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "asset_id": 12345, "file_id": 9001 }</code>; <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">file_id</code> is optional and defaults to the asset's first file.
+      </p>
+      <ul class="text-sm text-gray-600 leading-relaxed list-disc pl-5 space-y-1">
+        <li>Every account has 7 free downloads a day (50 on Friend, 100 on Artist and Studio). The allowance is shared with the website, so site downloads count too.</li>
+        <li>After that, each download costs 10 credits. Paid downloads never count against any cap.</li>
+        <li>Downloading the same file again within 24 hours is free and returns a fresh URL. Your own uploads are always free.</li>
+        <li>The URL is valid for 1 hour and forces a download with a friendly filename.</li>
+        <li>Preview images are part of the download, not the free metadata: the response lists them as <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">preview_urls</code>.</li>
+      </ul>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  "download_url": "https://...signed...",
+  "expires_at": "2026-09-04T11:00:00Z",
+  "charged": true,
+  "credits_spent": 10,
+  "credits_remaining": 240,
+  "reason": "paid",            // free_allowance | paid | repeat | own_asset
+  "asset": { ... },
+  "file": { ... },
+  "preview_urls": ["https://blendswap.com/blend_previews/12345/0/500?v=abcd1234"],
+  "license": { "key": "cc0", "name": "CC0", "url": "...", "license_source": "uploader_declared" },
+  "license_source": "uploader_declared"
+}</code></pre>
+      <p class="text-sm text-gray-600">When the balance is too low:</p>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>HTTP 402
+{ "error": "insufficient_credits", "message": "...", "credits": 3, "required": 10, "buy_url": "https://blendswap.com/plans" }</code></pre>
+    </section>
+
+    <section id="studio" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Studio tools</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        The paid Studio tools run over the same key and credits. Rules: credits are charged when a generation is created (download included);
+        there is no free trial through the API; one generation runs at a time per account (a second create returns
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">409 generation_in_progress</code> with the running id); creates are limited to
+        20 an hour per key. Quote first, then create, then poll.
+      </p>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>POST https://blendswap.com/api/v1/studio/quotes       { "tool": "texture", "params": { "prompt": "weathered brass", "resolution": "2k" } }
+POST https://blendswap.com/api/v1/studio/generations  { "tool": "texture", "params": { "prompt": "weathered brass", "resolution": "2k" } }
+GET  https://blendswap.com/api/v1/studio/generations/123?wait=20</code></pre>
+        <details class="rounded-xl border border-gray-200">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900 flex items-center justify-between gap-4">
+            <span><code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">animate</code> <span class="ml-2 font-normal text-gray-600">Animate (text to motion)</span></span>
+            <span class="text-xs font-normal text-gray-500 text-right">credits = ceil(seconds x rate), min 1</span>
+          </summary>
+          <div class="px-4 pb-4 text-sm text-gray-600 space-y-3">
+            <p>Generate a character animation from a text prompt; output is a rigged FBX plus a GLB preview.</p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="text-xs uppercase tracking-wide text-gray-500"><tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Type</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">prompt <span class="text-brand-600">*</span></td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        What the character does, 60 words max.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">duration</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">number</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                         1.0 to 10.0.
+                         Default 4.0.
+                        Seconds.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">model</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        full, lite.
+                        
+                         Default full.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">character</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        asset-&lt;id&gt; of a Studio character from the catalog, or upload-&lt;id&gt; of your own rigged FBX; default mannequin.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cfg_scale</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">number</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                         1 to 10.
+                         Default 5.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">seed</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        
+                      </td>
+                    </tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  &quot;rule&quot;: &quot;credits = ceil(seconds x rate), min 1&quot;,
+  &quot;rates_per_second&quot;: {
+    &quot;full&quot;: 1.0,
+    &quot;lite&quot;: 0.5
+  }
+}</code></pre>
+          </div>
+        </details>
+        <details class="rounded-xl border border-gray-200">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900 flex items-center justify-between gap-4">
+            <span><code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">texture</code> <span class="ml-2 font-normal text-gray-600">Texture (PBR material)</span></span>
+            <span class="text-xs font-normal text-gray-500 text-right">credits = floor(engine_unit[resolution] x count_factor[variations])</span>
+          </summary>
+          <div class="px-4 pb-4 text-sm text-gray-600 space-y-3">
+            <p>Generate a PBR material (base color, normal, height, roughness, metallic) from a prompt or a reference image.</p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="text-xs uppercase tracking-wide text-gray-500"><tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Type</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">prompt <span class="text-brand-600">*</span></td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        60 words max.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">mode</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        text, image.
+                        
+                         Default text.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">source</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Image mode: key from POST /studio/sources kind=image.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">resolution</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        1k, 2k, 4k.
+                        
+                         Default 1k.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">engine</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        stablematerials, composite, banana, banana_flash.
+                        
+                         Default stablematerials.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">variations</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        1, 2, 4.
+                        
+                         Default 1.
+                        Text mode only.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">seed</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        
+                      </td>
+                    </tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  &quot;rule&quot;: &quot;credits = floor(engine_unit[resolution] x count_factor[variations])&quot;,
+  &quot;engine_unit&quot;: {
+    &quot;stablematerials&quot;: {
+      &quot;1k&quot;: 5,
+      &quot;2k&quot;: 12,
+      &quot;4k&quot;: 24
+    },
+    &quot;composite&quot;: {
+      &quot;1k&quot;: 8,
+      &quot;2k&quot;: 16,
+      &quot;4k&quot;: 30
+    },
+    &quot;banana&quot;: {
+      &quot;1k&quot;: 14,
+      &quot;2k&quot;: 24,
+      &quot;4k&quot;: 40
+    },
+    &quot;banana_flash&quot;: {
+      &quot;1k&quot;: 10,
+      &quot;2k&quot;: 18,
+      &quot;4k&quot;: 32
+    }
+  },
+  &quot;count_factor&quot;: {
+    &quot;1&quot;: 1.0,
+    &quot;2&quot;: 1.5,
+    &quot;4&quot;: 2.0
+  }
+}</code></pre>
+          </div>
+        </details>
+        <details class="rounded-xl border border-gray-200">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900 flex items-center justify-between gap-4">
+            <span><code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">upscale</code> <span class="ml-2 font-normal text-gray-600">Upscale (texture maps)</span></span>
+            <span class="text-xs font-normal text-gray-500 text-right">credits per job by target</span>
+          </summary>
+          <div class="px-4 pb-4 text-sm text-gray-600 space-y-3">
+            <p>Upscale your own PBR maps to 2K or 4K.</p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="text-xs uppercase tracking-wide text-gray-500"><tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Type</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">target</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        2k, 4k.
+                        
+                         Default 4k.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">sources <span class="text-brand-600">*</span></td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">object</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        map name (base_color, normal, roughness, metallic, height, ao) -&gt; key from POST /studio/sources kind=map.
+                      </td>
+                    </tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  &quot;rule&quot;: &quot;credits per job by target&quot;,
+  &quot;by_target&quot;: {
+    &quot;2k&quot;: 2,
+    &quot;4k&quot;: 4
+  }
+}</code></pre>
+          </div>
+        </details>
+        <details class="rounded-xl border border-gray-200">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900 flex items-center justify-between gap-4">
+            <span><code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">retopo</code> <span class="ml-2 font-normal text-gray-600">Retopo (quad remesh)</span></span>
+            <span class="text-xs font-normal text-gray-500 text-right">credits by engine x face-count tier</span>
+          </summary>
+          <div class="px-4 pb-4 text-sm text-gray-600 space-y-3">
+            <p>Rebuild a high-poly mesh into clean quad topology.</p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="text-xs uppercase tracking-wide text-gray-500"><tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Type</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">source</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Key from POST /studio/sources kind=mesh (or use asset_id).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">asset_id</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Catalog asset to retopologize instead of an upload.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">engine</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        quadriflow, quadwild.
+                        
+                         Default quadriflow.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">mode</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        quad, triangle.
+                        
+                         Default quad.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">target_faces</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                         200 to 100000.
+                         Default 5000.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">out_format</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        blend, glb, fbx, obj.
+                        
+                         Default glb.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">symmetry</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        none, x.
+                        
+                         Default none.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">preserve_sharp</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">boolean</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                         Default true.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">preserve_boundary</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">boolean</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                         Default true.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">prep_scan</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">boolean</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                         Default false.
+                        Voxel-remesh cleanup for 3D scans first.
+                      </td>
+                    </tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  &quot;rule&quot;: &quot;credits by engine x face-count tier&quot;,
+  &quot;tiers&quot;: [
+    {
+      &quot;key&quot;: &quot;low&quot;,
+      &quot;label&quot;: &quot;Low&quot;,
+      &quot;ceil&quot;: 5000
+    },
+    {
+      &quot;key&quot;: &quot;mid&quot;,
+      &quot;label&quot;: &quot;Mid&quot;,
+      &quot;ceil&quot;: 20000
+    },
+    {
+      &quot;key&quot;: &quot;high&quot;,
+      &quot;label&quot;: &quot;High&quot;,
+      &quot;ceil&quot;: 100000
+    }
+  ],
+  &quot;by_engine_and_tier&quot;: {
+    &quot;quadriflow&quot;: {
+      &quot;low&quot;: 2,
+      &quot;mid&quot;: 3,
+      &quot;high&quot;: 5
+    },
+    &quot;quadwild&quot;: {
+      &quot;low&quot;: 4,
+      &quot;mid&quot;: 6,
+      &quot;high&quot;: 10
+    }
+  }
+}</code></pre>
+          </div>
+        </details>
+        <details class="rounded-xl border border-gray-200">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900 flex items-center justify-between gap-4">
+            <span><code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">cleanup</code> <span class="ml-2 font-normal text-gray-600">Cleanup (watertight remesh)</span></span>
+            <span class="text-xs font-normal text-gray-500 text-right">credits by face-count tier</span>
+          </summary>
+          <div class="px-4 pb-4 text-sm text-gray-600 space-y-3">
+            <p>Voxel-remesh a messy or scanned mesh into a clean watertight shell.</p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="text-xs uppercase tracking-wide text-gray-500"><tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Type</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">source</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Key from POST /studio/sources kind=mesh (or use asset_id).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">asset_id</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">target_faces</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                         200 to 100000.
+                         Default 5000.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">out_format</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        blend, glb, fbx, obj.
+                        
+                         Default glb.
+                        
+                      </td>
+                    </tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  &quot;rule&quot;: &quot;credits by face-count tier&quot;,
+  &quot;tiers&quot;: [
+    {
+      &quot;key&quot;: &quot;low&quot;,
+      &quot;label&quot;: &quot;Low&quot;,
+      &quot;ceil&quot;: 5000
+    },
+    {
+      &quot;key&quot;: &quot;mid&quot;,
+      &quot;label&quot;: &quot;Mid&quot;,
+      &quot;ceil&quot;: 20000
+    },
+    {
+      &quot;key&quot;: &quot;high&quot;,
+      &quot;label&quot;: &quot;High&quot;,
+      &quot;ceil&quot;: 100000
+    }
+  ],
+  &quot;by_tier&quot;: {
+    &quot;low&quot;: 1,
+    &quot;mid&quot;: 2,
+    &quot;high&quot;: 3
+  }
+}</code></pre>
+          </div>
+        </details>
+        <details class="rounded-xl border border-gray-200">
+          <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-900 flex items-center justify-between gap-4">
+            <span><code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">render</code> <span class="ml-2 font-normal text-gray-600">Render (Blender scene to frames)</span></span>
+            <span class="text-xs font-normal text-gray-500 text-right">metered: 43 credits per server hour (one L40S worker, startup through final upload; about 1 credit per 84 s), settled on completion; workers = ceil(frames / 30), max 10; billed seconds = max(worker seconds + 50 s startup per worker + final zip/upload seconds, workers x 240); max = ceil(max(frames x time_limit x resolution_factor + workers x 50, workers x 240) x 43 / 3600), min 2; held at create = ceil(max / 3); unused credits are refunded, extra time is charged from the balance up to max</span>
+          </summary>
+          <div class="px-4 pb-4 text-sm text-gray-600 space-y-3">
+            <p>Render a .blend scene (or a .zip with its textures) on a cloud GPU with the Blender version that saved it. Cycles, EEVEE or Workbench; one frame or an animation as PNG/JPG frames plus a zip. Metered: you pay for the GPU time the job uses; a share of the maximum is held at create, the unused part is refunded and extra time is charged up to the maximum.</p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="text-xs uppercase tracking-wide text-gray-500"><tr><th class="text-left px-4 py-2.5 font-medium">Param</th><th class="text-left px-4 py-2.5 font-medium">Type</th><th class="text-left px-4 py-2.5 font-medium">Values</th></tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">source</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Key from POST /studio/sources kind=scene: one .blend, or a .zip holding that one .blend with its textures. Or use asset_id.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">asset_id</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Catalog asset to render instead of an upload (its .blend or .zip file).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">engine</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        auto, cycles, eevee, workbench.
+                        
+                         Default auto.
+                        auto keeps the scene&#39;s engine.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">quality</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        draft, standard, high.
+                        
+                         Default standard.
+                        Cycles sample cap and per-frame GPU seconds cap; the cap sets the credits held.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">resolution</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        720p, 1080p, 4k.
+                        
+                         Default 1080p.
+                        Long side in pixels; the scene&#39;s aspect is kept.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">frame</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        One frame; default the scene&#39;s current frame.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">frame_start</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Animation range start (with frame_end).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">frame_end</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">integer</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Animation range end; up to 250 frames and 10 GPU-hours per job.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">format</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        png, jpg.
+                        
+                         Default png.
+                        
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">camera</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                        
+                        Camera object name; default the scene camera.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">blender_version</td>
+                      <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">string</td>
+                      <td class="px-4 py-3 align-top text-gray-700">
+                        
+                        
+                         Default auto.
+                        auto picks the smallest bundled Blender that opens the file (2.93, 3.6, 4.2, 4.5, 5.2, 5.3; older files open in 2.93).
+                      </td>
+                    </tr>
+                </tbody>
+              </table>
+            </div>
+            <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>{
+  &quot;rule&quot;: &quot;metered: 43 credits per server hour (one L40S worker, startup through final upload; about 1 credit per 84 s), settled on completion; workers = ceil(frames / 30), max 10; billed seconds = max(worker seconds + 50 s startup per worker + final zip/upload seconds, workers x 240); max = ceil(max(frames x time_limit x resolution_factor + workers x 50, workers x 240) x 43 / 3600), min 2; held at create = ceil(max / 3); unused credits are refunded, extra time is charged from the balance up to max&quot;,
+  &quot;credits_per_gpu_hour&quot;: 43,
+  &quot;seconds_per_credit&quot;: 83.7,
+  &quot;min_credits&quot;: 2,
+  &quot;hold_share&quot;: 3,
+  &quot;min_worker_seconds&quot;: 240,
+  &quot;quality&quot;: {
+    &quot;draft&quot;: {
+      &quot;samples&quot;: 128,
+      &quot;time_limit&quot;: 20
+    },
+    &quot;standard&quot;: {
+      &quot;samples&quot;: 512,
+      &quot;time_limit&quot;: 60
+    },
+    &quot;high&quot;: {
+      &quot;samples&quot;: 2048,
+      &quot;time_limit&quot;: 180
+    }
+  },
+  &quot;resolution_factor&quot;: {
+    &quot;720p&quot;: 0.5,
+    &quot;1080p&quot;: 1.0,
+    &quot;4k&quot;: 3.0
+  },
+  &quot;max_frames&quot;: 250
+}</code></pre>
+          </div>
+        </details>
+    </section>
+
+    <section id="uploads" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Uploads</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Publish a new free asset in three calls. Rules: drafts only (no editing after submit; use the website dashboard for changes);
+        one file and one preview image are required; licenses are the Creative Commons keys or <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">gal</code>;
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">category</code> is a slug from <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">/api/v1/categories</code> and is required for
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">model_3d</code>. Send <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">explicit: true</code> when the previews show
+        nudity, sexual content or graphic gore: the site hides them behind a warning until a visitor opts in, and
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">explicit</code> comes back on every asset payload. Files: .blend, .zip, .rar, .7z, .tar, .gz, .tgz, .fbx, .obj, .glb, .gltf, up to
+        200 MB and 10 per asset.
+        Images: JPEG, PNG, WebP, GIF up to 10 MB, 12 per asset.
+        Limits: 5 drafts, 30 files and
+        60 images per hour per key. Submitted assets get the same automatic review and staff
+        moderation as web uploads.
+      </p>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        <strong class="text-gray-900">Paid listings:</strong> send <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">price</code> in USD (for example <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">9.99</code>) and omit
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">license</code>. The asset is sold under the BlendSwap Commercial License (a Creative Commons license would let buyers share it for free),
+        and the response carries <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">price</code>. Paid listings go through the same review and stay off the public site until the marketplace opens.
+      </p>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>curl -X POST https://blendswap.com/api/v1/uploads -H "Authorization: Bearer $BLENDSWAP_KEY" -H "Content-Type: application/json" \
+  -d '{"title":"Low Poly Chair","description":"...","asset_type":"model_3d","license":"cc0","category":"furniture","tags":["chair","low poly"]}'
+
+# paid listing: a price instead of a license
+curl -X POST https://blendswap.com/api/v1/uploads -H "Authorization: Bearer $BLENDSWAP_KEY" -H "Content-Type: application/json" \
+  -d '{"title":"Steam Locomotive Kit","description":"...","asset_type":"model_3d","price":19.99,"category":"vehicles","tags":["train","steam"]}'
+
+curl -X POST https://blendswap.com/api/v1/uploads/123/files  -H "Authorization: Bearer $BLENDSWAP_KEY" -F <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="74121d18114934171c151d065a1618111a10">[email&#160;protected]</a> -F software=blender -F software_version=4.2
+curl -X POST https://blendswap.com/api/v1/uploads/123/images -H "Authorization: Bearer $BLENDSWAP_KEY" -F <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="325b5f5355570f72424057445b57451c425c55">[email&#160;protected]</a>
+curl -X POST https://blendswap.com/api/v1/uploads/123/submit -H "Authorization: Bearer $BLENDSWAP_KEY"
+curl      https://blendswap.com/api/v1/uploads/123           -H "Authorization: Bearer $BLENDSWAP_KEY"   # review state</code></pre>
+    </section>
+
+    <section id="errors" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Errors</h2>
+      <p class="text-sm text-gray-600">Every error is <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">{ "error": "<machine_key>", "message": "<human text>" }</code>.</p>
+      <div class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th class="text-left px-4 py-2.5 font-medium">Status</th><th class="text-left px-4 py-2.5 font-medium">error</th><th class="text-left px-4 py-2.5 font-medium">When</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">401</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">unauthorized</td><td class="px-4 py-3 align-top text-gray-700">Missing, malformed, or revoked key.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">402</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">insufficient_credits</td><td class="px-4 py-3 align-top text-gray-700">Download beyond the free allowance without enough credits.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">404</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">not_found</td><td class="px-4 py-3 align-top text-gray-700">Unknown, offline, or premium asset; unknown or draft file; generation not created by the API.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">409</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">generation_in_progress</td><td class="px-4 py-3 align-top text-gray-700">A Studio generation is already queued or processing for this account.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">409</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">not_a_draft</td><td class="px-4 py-3 align-top text-gray-700">The upload was already submitted; only drafts accept files, images, and submit.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">422</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">invalid_request</td><td class="px-4 py-3 align-top text-gray-700">Unknown filter value or missing body field.</td></tr>
+            <tr><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">429</td><td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">rate_limited</td><td class="px-4 py-3 align-top text-gray-700">Too many requests; see Retry-After.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="limits" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Rate limits</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        60 requests a minute per key across the REST API and MCP, and
+        20 download calls a minute, and
+        1,000 calls per key per UTC day. A call is a REST request or an MCP tool call;
+        MCP connection messages (initialize, tool listing, notifications) do not count. Limits answer
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">429</code> with a <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">Retry-After</code> header. Every response carries
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">X-RateLimit-Limit</code>, <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">X-RateLimit-Remaining</code> and
+        <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">X-RateLimit-Reset</code> (Unix time) for the daily quota; <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">GET /api/v1/me</code>
+        returns the same numbers. Downloads have no volume cap of their own: credits are the meter.
+      </p>
+    </section>
+
+    <section id="mcp" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">MCP server</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Streamable HTTP, stateless, at <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">https://blendswap.com/api/mcp</code>. Send JSON-RPC 2.0 messages with POST and the same bearer key
+        (or <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">?key=</code>). Notifications return <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">202</code>; GET and DELETE return <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">405</code>.
+      </p>
+      <div class="rounded-xl border border-gray-200 bg-white overflow-hidden">
+  <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3">
+    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Instructions for your assistant</p>
+    <span class="text-xs text-gray-400">Replace the example key</span>
+  </div>
+  <pre class="bg-gray-950 text-gray-100 text-sm leading-relaxed p-5 overflow-x-auto whitespace-pre-wrap break-words"><code>Connect to the BlendSwap remote MCP server and name it "blendswap".
+
+Transport: Streamable HTTP
+Server URL: https://blendswap.com/api/mcp
+Authentication: Authorization: Bearer bsk_live_...
+
+If you cannot set a custom authorization header, use this URL instead:
+https://blendswap.com/api/mcp?key=bsk_live_...
+
+After connecting, list the available tools and confirm that search_assets, get_asset, download_asset, and get_balance are available. Use search_assets to find Blender assets. Before downloading, show me the asset author, license, file format, and any credit cost. If you can also control Blender, open or append the downloaded .blend in my current scene after the download.</code></pre>
+</div>
+
+      <div class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th class="text-left px-4 py-2.5 font-medium">Tool</th><th class="text-left px-4 py-2.5 font-medium">Description</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">search_assets</td>
+                <td class="px-4 py-3 align-top text-gray-700">Search BlendSwap&#39;s catalog of free Blender assets (3D models, materials, simulations, themes, tools). Free to call. Returns compact rows with asset ids, file ids, a short description, Blender versions, file size in bytes, and the uploader&#39;s username and profile URL under the author key for get_asset and download_asset. Preview images are not included; they come with download_asset. Licenses are declared by the uploader and are not verified by BlendSwap.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">get_asset</td>
+                <td class="px-4 py-3 align-top text-gray-700">Full metadata for one BlendSwap asset: description, license (as declared by the uploader, not verified), tags, author, counts, and the downloadable files with their ids. Preview images come with download_asset. Free to call.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">download_asset</td>
+                <td class="px-4 py-3 align-top text-gray-700">Get a download URL (valid 1 hour) for one file of a BlendSwap asset. PAID once the day&#39;s free allowance is used: every account gets 7 free downloads a day (50 on Friend, 100 on Artist and Studio), shared with the website; after that each download costs 10 credits. Re-downloading the same file within 24 hours is free. Paid assets the user bought on blendswap.com download free, with no credits. The response includes the license as declared by the uploader (not verified by BlendSwap) and the asset&#39;s preview image URLs, which are only available with a download. Show the license and any cost to the user. Call get_balance first if unsure.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">get_balance</td>
+                <td class="px-4 py-3 align-top text-gray-700">The account&#39;s credit balance, the credit cost per download, and how many free downloads remain today. Free to call.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">list_studio_tools</td>
+                <td class="px-4 py-3 align-top text-gray-700">The paid BlendSwap Studio tools (animate, texture, upscale, retopo, cleanup, render) with their parameters and credit price tables. Free to call. Studio generations are charged at create time and there is no free trial through the API; one generation runs at a time per account.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">quote_generation</td>
+                <td class="px-4 py-3 align-top text-gray-700">Exact credit price of a Studio generation for the given tool and params, plus whether the account can afford it and whether the params are valid. Free; spends nothing. Call this and confirm the price with the user before create_generation.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">create_generation</td>
+                <td class="px-4 py-3 align-top text-gray-700">PAID. Start a BlendSwap Studio generation (animate, texture, upscale, retopo, cleanup, render). Credits are charged immediately at the price quote_generation reports; there is NO free trial through the API. Only one generation may run per account: while one is queued or processing, this returns generation_in_progress. Returns the generation id and status; poll with get_generation. Confirm the price with the user before calling.</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs whitespace-nowrap">get_generation</td>
+                <td class="px-4 py-3 align-top text-gray-700">Status and outputs of a Studio generation created through the API. Set wait_seconds (up to 20) to block until it finishes or the wait runs out. When done, output URLs are presigned and valid for 1 hour. Free to call.</td>
+              </tr>
+          </tbody>
+        </table>
+      </div>
+      <pre class="rounded-xl bg-gray-950 text-gray-100 text-[11px] leading-relaxed p-4 overflow-x-auto"><code>curl -X POST https://blendswap.com/api/mcp \
+  -H "Authorization: Bearer $BLENDSWAP_KEY" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_assets","arguments":{"query":"chair","license":"cc0"}}}'</code></pre>
+    </section>
+
+    <section id="licenses" class="space-y-4">
+      <h2 class="text-2xl font-bold text-gray-900">Licenses</h2>
+      <p class="text-sm text-gray-600 leading-relaxed">
+        Licenses are declared by uploaders. BlendSwap does not check them and grants no rights beyond the declaration;
+        every payload says so with <code class="text-xs bg-gray-100 rounded px-1.5 py-0.5 font-mono">license_source: "uploader_declared"</code>. Read the license before you use a file.
+      </p>
+      <div class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <tr><th class="text-left px-4 py-2.5 font-medium">Key</th><th class="text-left px-4 py-2.5 font-medium">Name</th><th class="text-left px-4 py-2.5 font-medium">Terms</th></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc0</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC0</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/publicdomain/zero/1.0/">https://creativecommons.org/publicdomain/zero/1.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc_by</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC-BY</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">https://creativecommons.org/licenses/by/4.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc_by_sa</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC-BY-SA</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/licenses/by-sa/4.0/">https://creativecommons.org/licenses/by-sa/4.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc_by_nd</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC-BY-ND</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/licenses/by-nd/4.0/">https://creativecommons.org/licenses/by-nd/4.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc_by_nc</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC-BY-NC</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/licenses/by-nc/4.0/">https://creativecommons.org/licenses/by-nc/4.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc_by_nc_sa</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC-BY-NC-SA</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">https://creativecommons.org/licenses/by-nc-sa/4.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">cc_by_nc_nd</td>
+                <td class="px-4 py-3 align-top text-gray-700">CC-BY-NC-ND</td>
+                <td class="px-4 py-3 align-top text-gray-700"><a class="text-brand-600 hover:underline break-all" rel="noopener" target="_blank" href="https://creativecommons.org/licenses/by-nc-nd/4.0/">https://creativecommons.org/licenses/by-nc-nd/4.0/</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">gal</td>
+                <td class="px-4 py-3 align-top text-gray-700">GAL</td>
+                <td class="px-4 py-3 align-top text-gray-700">See <a class="text-brand-600 hover:underline" href="/terms">Terms</a></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3 align-top text-gray-700 font-mono text-xs">commercial</td>
+                <td class="px-4 py-3 align-top text-gray-700">BlendSwap Commercial</td>
+                <td class="px-4 py-3 align-top text-gray-700">See <a class="text-brand-600 hover:underline" href="/terms">Terms</a></td>
+              </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </article>
+</div>
+
+    </main>
+
+    <footer class="bg-gray-50 border-t border-gray-200 mt-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+          <div class="col-span-2 md:col-span-1">
+            <div class="flex items-center gap-2">
+              <img class="h-6 w-6" alt="BlendSwap logo" src="/assets/logo-roundel-2cad3e78.svg" />
+              <span class="text-lg font-bold text-gray-900">BlendSwap</span>
+            </div>
+            <p class="mt-2 text-sm text-gray-500">The community hub for free Blender 3D assets.</p>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900 mb-3">Browse</h3>
+            <ul class="space-y-2 text-sm text-gray-500">
+              <li><a class="hover:text-brand-600" href="/3d">3D Models</a></li>
+              <li><a class="hover:text-brand-600" href="/materials">Materials &amp; Textures</a></li>
+              <li><a class="hover:text-brand-600" href="/tools">Tools &amp; Addons</a></li>
+              <li><a class="hover:text-brand-600" href="/market">The BlendSwap Market</a></li>
+              <li><a class="hover:text-brand-600" href="/collections">Collections</a></li>
+              <li><a class="hover:text-brand-600" href="/staff_picks">Staff Picks</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900 mb-3">Create</h3>
+            <ul class="space-y-2 text-sm text-gray-500">
+              <li>
+                <a class="inline-flex items-center rounded-full bg-gray-900 px-2 py-0.5 text-xs font-medium text-white hover:bg-gray-800 transition" href="/3d-mcp-api">
+                  Blender MCP &amp; API
+</a>              </li>
+              <li><a class="hover:text-brand-600" href="/render-farm">Blender Render Farm</a></li>
+              <li><a class="hover:text-brand-600" href="/studio/retopo">Blender Retopology</a></li>
+              <li><a class="hover:text-brand-600" href="/convert">Convert 3D Files</a></li>
+              <li><a class="hover:text-brand-600" href="/convert/blend-to-obj">Blend to OBJ</a></li>
+              <li><a class="hover:text-brand-600" href="/convert/blend-to-stl">Blend to STL</a></li>
+              <li><a class="hover:text-brand-600" href="/studio">Studio</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900 mb-3">BlendSwap</h3>
+            <ul class="space-y-2 text-sm text-gray-500">
+              <li>
+                <a class="inline-flex items-center rounded-full bg-brand-500 px-2 py-0.5 text-xs font-medium text-white hover:bg-brand-600 transition" href="/sell">Sell on BlendSwap</a>
+              </li>
+              <li><a class="hover:text-brand-600" href="/plans">Plans</a></li>
+              <li><a class="hover:text-brand-600" href="/contributors">Top Contributors</a></li>
+              <li><a class="hover:text-brand-600" href="/news">News</a></li>
+              <li><a class="hover:text-brand-600" href="/about">About</a></li>
+              <li><a class="hover:text-brand-600" href="/contact">Contact</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-8 border-t border-gray-200 flex flex-col items-center justify-between gap-3 text-sm text-gray-400 sm:flex-row">
+          <span>&copy; 2026 BlendSwap. All rights reserved.</span>
+          <span class="flex items-center gap-5">
+            <a class="hover:text-brand-600" href="/terms">Terms</a>
+            <a class="hover:text-brand-600" href="/terms/buyers">Buyer Terms</a>
+            <a class="hover:text-brand-600" href="/terms/contributors">Contributor Agreement</a>
+            <a class="hover:text-brand-600" href="/privacy">Privacy</a>
+          </span>
+        </div>
+      </div>
+    </footer>
+
+    <turbo-frame id="modal"></turbo-frame>
+    <div data-controller="support-widget" class="fixed bottom-4 right-4 z-40 print:hidden">
+  <div data-support-widget-target="panel"
+       class="hidden mb-3 w-[22rem] max-w-[calc(100vw-2rem)] h-[30rem] max-h-[calc(100vh-7rem)] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-4 py-3 bg-gray-900 text-white shrink-0">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+        <span class="text-sm font-semibold">BlendSwap Support</span>
+      </div>
+      <button type="button" data-action="support-widget#close" aria-label="Close support chat" class="p-1 rounded hover:bg-white/10 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <turbo-frame id="support_widget" src="/messages/widget" loading="lazy" class="flex-1 min-h-0 flex flex-col">
+      <div class="flex-1 flex items-center justify-center text-sm text-gray-400">Loading…</div>
+    </turbo-frame>
+  </div>
+
+  <button type="button" data-action="support-widget#toggle" aria-label="Open support chat"
+          class="ml-auto w-14 h-14 rounded-full bg-brand-500 hover:bg-brand-600 text-white shadow-lg flex items-center justify-center transition cursor-pointer">
+    <svg data-support-widget-target="openIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+    <svg data-support-widget-target="closeIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+  </button>
+</div>
+
+      <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script id="meta-tracking-config" type="application/json">{"pixelId":"1982479132469385","safePage":false,"events":[]}</script>
+
+  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a610c93e7e13f779',t:'MTc5NTc3ODg3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a610c93e7e13f779',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
