@@ -1,0 +1,184 @@
+"""Runs INSIDE headless Blender. Invoked by lib/viewport.py as:
+
+    blender -b --python blender_render.py -- <input> <out.png> <size> <yaw> <pitch> <tri_cap>
+
+<input> may be any mesh Blender imports natively (obj/glb/gltf/fbx/stl/ply/dae)
+or a temporary OBJ written by the caller. Sets up a deterministic studio rig:
+
+  - Principled BSDF neutral material (no texture dependence)
+  - key / fill / rim area lights, camera-relative (shading follows the view)
+  - camera auto-framed on the imported bbox via TRACK_TO constraint
+  - Cycles + OpenImageDenoise, fixed seed
+
+No hand-written projection or raster math anywhere — that is the point.
+"""
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+
+def _call_first(candidates, **kw):
+    """Try several operator spellings (they moved across Blender versions)."""
+    for fn in candidates:
+        try:
+            if fn(**kw) == {"FINISHED"}:
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def import_mesh(path):
+    ext = os.path.splitext(path)[1].lower()
+    ops = bpy.ops
+    if ext == ".obj":
+        ok = _call_first([ops.wm.obj_import, ops.import_scene.obj],
+                         filepath=path)
+    elif ext in (".glb", ".gltf"):
+        ok = (_call_first([ops.wm.gltf_import], filepath=path)
+              or _call_first([ops.import_scene.gltf], filepath=path))
+    elif ext == ".fbx":
+        ok = _call_first([ops.import_scene.fbx], filepath=path)
+    elif ext == ".stl":
+        ok = _call_first([ops.wm.stl_import, ops.import_mesh.stl],
+                         filepath=path)
+    elif ext == ".ply":
+        ok = _call_first([ops.wm.ply_import, ops.import_mesh.ply],
+                         filepath=path)
+    elif ext == ".dae":
+        ok = _call_first([ops.wm.collada_import, ops.import_scene.collada],
+                         filepath=path)
+    else:
+        ok = _call_first([ops.wm.obj_import, ops.import_scene.obj],
+                         filepath=path)
+    if not ok:
+        raise RuntimeError(f"Blender could not import {path}")
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    in_path, out_png = argv[0], argv[1]
+    size, yaw, pitch = int(argv[2]), float(argv[3]), float(argv[4])
+    tri_cap = int(argv[5]) if len(argv) > 5 else 0
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    import_mesh(in_path)
+
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not meshes:
+        raise RuntimeError("no mesh objects after import")
+
+    # decimate overly dense meshes with Blender's own modifier (official path)
+    if tri_cap and sum(len(o.data.polygons) for o in meshes) > tri_cap:
+        for o in meshes:
+            n = max(len(o.data.polygons), 1)
+            if n < 4:
+                continue
+            mod = o.modifiers.new("decim", "DECIMATE")
+            mod.ratio = max(0.02, tri_cap / len(meshes) / n)
+            mod.decimate_type = "COLLAPSE"
+
+    # neutral studio material
+    mat = bpy.data.materials.new("ValMat")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0.72, 0.74, 0.78, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.55
+    bsdf.inputs["Metallic"].default_value = 0.0
+    smooth = sum(len(o.data.polygons) for o in meshes) >= 5000
+    for o in meshes:
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+        for p in o.data.polygons:
+            p.use_smooth = smooth
+
+    # world: clean light-grey backdrop
+    world = bpy.data.worlds.new("ValWorld")
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = (0.965, 0.965, 0.975, 1.0)
+    bg.inputs[1].default_value = 1.0
+
+    # global bbox
+    lo = Vector((1e30,) * 3)
+    hi = Vector((-1e30,) * 3)
+    for o in meshes:
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            lo = Vector(map(min, lo, w))
+            hi = Vector(map(max, hi, w))
+    center = (lo + hi) / 2
+    maxdim = max(hi - lo) or 1.0
+
+    scene = bpy.context.scene
+
+    # camera, auto-framed by constraint (no manual projection math)
+    cam_data = bpy.data.cameras.new("ValCam")
+    cam_data.lens = 50
+    cam_data.sensor_width = 36
+    cam_data.clip_start = max(maxdim * 1e-4, 1e-4)
+    cam_data.clip_end = maxdim * 100.0
+    cam = bpy.data.objects.new("ValCam", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+
+    target = bpy.data.objects.new("ValTarget", None)
+    scene.collection.objects.link(target)
+    target.location = center
+
+    az, el = math.radians(yaw), math.radians(-pitch)
+    dist = maxdim * 1.55
+    cam.location = center + dist * Vector(
+        (math.cos(el) * math.sin(az),
+         math.cos(el) * math.cos(az),
+         math.sin(el)))
+    con = cam.constraints.new("TRACK_TO")
+    con.target = target
+    con.track_axis = "TRACK_NEGATIVE_Z"
+    con.up_axis = "UP_Y"
+
+    def studio_light(name, d_az, d_el, energy, size):
+        ldata = bpy.data.lights.new(name, "AREA")
+        ldata.energy = energy * maxdim * maxdim
+        ldata.size = maxdim * size
+        ldata.shape = "SQUARE"
+        light = bpy.data.objects.new(name, ldata)
+        scene.collection.objects.link(light)
+        lel = el + math.radians(d_el)
+        laz = az + math.radians(d_az)
+        light.location = center + dist * 0.9 * Vector(
+            (math.cos(lel) * math.sin(laz),
+             math.cos(lel) * math.cos(laz),
+             math.sin(lel)))
+        lc = light.constraints.new("TRACK_TO")
+        lc.target = target
+        lc.track_axis = "TRACK_NEGATIVE_Z"
+        lc.up_axis = "UP_Y"
+
+    studio_light("key", 35, 25, 2.2, 0.9)
+    studio_light("fill", -60, 10, 0.9, 1.6)
+    studio_light("rim", 175, 35, 1.4, 0.7)
+
+    # render settings: Cycles + denoise, deterministic
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 48
+    scene.cycles.use_denoising = True
+    scene.cycles.seed = 0
+    scene.view_settings.view_transform = "Standard"
+    scene.render.resolution_x = size
+    scene.render.resolution_y = size
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = False
+    scene.render.filepath = out_png
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+
+    bpy.ops.render.render(write_still=True)
+
+
+main()

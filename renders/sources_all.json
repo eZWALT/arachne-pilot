@@ -31,18 +31,6 @@
  },
  {
   "source": "05-sketchfab",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/05-sketchfab/clean/baaad0f6_bridge.obj",
-  "how": "direct",
-  "faces_rendered": 216522
- },
- {
-  "source": "05-sketchfab",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/05-sketchfab/volume/c3634025_house.obj",
-  "how": "direct",
-  "faces_rendered": 119999
- },
- {
-  "source": "05-sketchfab",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/05-sketchfab/clean/3c2b1ebc_bench.obj",
   "how": "direct",
   "faces_rendered": 49980
@@ -73,18 +61,6 @@
  },
  {
   "source": "09-fab",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/09-fab/volume/Single-unit_residential_building_f9166b52.blend",
-  "how": "blender",
-  "faces_rendered": 889781
- },
- {
-  "source": "09-fab",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/09-fab/volume/3d_cloth_1dba9c01.blend",
-  "how": "blender",
-  "faces_rendered": 119998
- },
- {
-  "source": "09-fab",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/09-fab/volume/Wooden_Bench_3e5d1cd2.glb",
   "how": "direct",
   "faces_rendered": 2112
@@ -109,18 +85,6 @@
  },
  {
   "source": "11-hyper3d",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/11-hyper3d/hyper3d-western-cowboy-portrait-93e1323f.glb",
-  "how": "direct",
-  "faces_rendered": 120000
- },
- {
-  "source": "11-hyper3d",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/11-hyper3d/hyper3d-armored-mecha-robot-with-a-firearm-41676bd2.glb",
-  "how": "direct",
-  "faces_rendered": 120000
- },
- {
-  "source": "11-hyper3d",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/11-hyper3d/hyper3d-a-fat-swamp-frog-hand-painted-stylised-m-195a4f77.glb",
   "how": "direct",
   "faces_rendered": 120000
@@ -136,18 +100,6 @@
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/13-sfmlab/unpacked/sfmlab_download/Eve - Stellar Blade (SFM)/models/sl_/stellar blade/eve/eve inner suit.mdl",
   "how": "source-mdl",
   "faces_rendered": 129071
- },
- {
-  "source": "13-sfmlab",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/13-sfmlab/unpacked/sfmlab_download/Eve - Stellar Blade (SFM)/models/sl_/stellar blade/eve/eve.mdl",
-  "how": "source-mdl",
-  "faces_rendered": 234880
- },
- {
-  "source": "13-sfmlab",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/13-sfmlab/unpacked/sfmlab_download/Eve - Stellar Blade (SFM)/models/sl_/stellar blade/eve/eve kunoichi.mdl",
-  "how": "source-mdl",
-  "faces_rendered": 247771
  },
  {
   "source": "13-sfmlab",
@@ -181,19 +133,7 @@
  },
  {
   "source": "16-renderhub",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/16-renderhub/unpacked/renderhub_soda_cup/Soda_Cup.obj",
-  "how": "direct",
-  "faces_rendered": 6432
- },
- {
-  "source": "16-renderhub",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/16-renderhub/unpacked/renderhub_soda_cup/Soda_Cup.blend",
-  "how": "blender",
-  "faces_rendered": 6432
- },
- {
-  "source": "16-renderhub",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/16-renderhub/unpacked/renderhub_soda_cup/Soda_Cup.fbx",
   "how": "blender",
   "faces_rendered": 6432
  },
@@ -205,21 +145,9 @@
  },
  {
   "source": "19-renderotica",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/19-renderotica/meshes/GlitteratiV4~WMClothing/Runtime/Geometries/Glitterati/V4WM/pantswm.obj",
-  "how": "direct",
-  "faces_rendered": 41740
- },
- {
-  "source": "19-renderotica",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/19-renderotica/unpacked/clothing/Runtime/Geometries/Glitterati/V4WM/pantswm.obj",
   "how": "direct",
   "faces_rendered": 41740
- },
- {
-  "source": "19-renderotica",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/19-renderotica/meshes/GlitteratiV4~WMClothing/Runtime/Geometries/Glitterati/V4WM/jacketwm.obj",
-  "how": "direct",
-  "faces_rendered": 29298
  },
  {
   "source": "19-renderotica",
@@ -258,12 +186,6 @@
   "faces_rendered": 768
  },
  {
-  "source": "22-free3d",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/22-free3d/unpacked/Moon 2K.fbx",
-  "how": "blender",
-  "faces_rendered": 768
- },
- {
   "source": "24-opengameart",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/24-opengameart/unpacked/oga_base_human_models/human.blend",
   "how": "blender",
@@ -277,18 +199,6 @@
  },
  {
   "source": "25-itchio",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/25-itchio/unpacked/psx_style_cars/Car 05/Car5_Police.blend",
-  "how": "blender",
-  "faces_rendered": 472
- },
- {
-  "source": "25-itchio",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/25-itchio/unpacked/psx_style_cars/Car 05/Car5.blend",
-  "how": "blender",
-  "faces_rendered": 454
- },
- {
-  "source": "25-itchio",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/25-itchio/unpacked/psx_style_cars/Car 04/Car4.obj",
   "how": "direct",
   "faces_rendered": 476
@@ -297,18 +207,6 @@
   "source": "26-blenderkit",
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/26-blenderkit/Summer_Garden.blend",
   "how": "fail"
- },
- {
-  "source": "26-blenderkit",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/26-blenderkit/Trolley_with_barrels.blend",
-  "how": "blender",
-  "faces_rendered": 112708
- },
- {
-  "source": "26-blenderkit",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/26-blenderkit/Korsakow_s_Full_Treasure_Chest.blend",
-  "how": "blender",
-  "faces_rendered": 119998
  },
  {
   "source": "26-blenderkit",
@@ -327,12 +225,6 @@
   "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/27-cadnav/unpacked/cadnav_55200/Models/13041_Beagle_v1_L1.obj",
   "how": "direct",
   "faces_rendered": 55864
- },
- {
-  "source": "27-cadnav",
-  "file": "/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/assets/27-cadnav/unpacked/cadnav_55150/Models/wrench.blend",
-  "how": "assimp",
-  "faces_rendered": 16898
  },
  {
   "source": "28-archive3d",
