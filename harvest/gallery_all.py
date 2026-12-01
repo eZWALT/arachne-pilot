@@ -188,7 +188,11 @@ def main():
                 continue
             V, F = decimate(V, F)
             Vn = normalize(V)
-            im = Image.fromarray(render(Vn, F, a.size - 8, yaw=22, pitch=-13))
+            # native formats: pass the original file so real materials render
+            native = p.lower().endswith((".glb", ".gltf", ".fbx", ".blend",
+                                          ".obj", ".dae"))
+            im = Image.fromarray(render(Vn, F, a.size - 8, yaw=22,
+                                        pitch=-13, path=p if native else None))
             name = os.path.basename(p)
             tiles.append((im, src, name[:34], how))
             report.append({"source": src, "file": p, "how": how,

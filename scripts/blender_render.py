@@ -63,6 +63,8 @@ def main():
     in_path, out_png = argv[0], argv[1]
     size, yaw, pitch = int(argv[2]), float(argv[3]), float(argv[4])
     tri_cap = int(argv[5]) if len(argv) > 5 else 0
+    # argv[6]: keep original materials (1) vs neutral validation grey (0)
+    keep_mats = len(argv) > 6 and argv[6] == "1"
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     import_mesh(in_path)
@@ -81,17 +83,29 @@ def main():
             mod.ratio = max(0.02, tri_cap / len(meshes) / n)
             mod.decimate_type = "COLLAPSE"
 
-    # neutral studio material
-    mat = bpy.data.materials.new("ValMat")
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.72, 0.74, 0.78, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.55
-    bsdf.inputs["Metallic"].default_value = 0.0
+    # neutral studio material (validation mode), or keep the file's own
+    if not keep_mats:
+        mat = bpy.data.materials.new("ValMat")
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (0.72, 0.74, 0.78, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.55
+        bsdf.inputs["Metallic"].default_value = 0.0
+        for o in meshes:
+            o.data.materials.clear()
+            o.data.materials.append(mat)
+    else:
+        # meshes without any material (STL etc.) still need something visible
+        mat = bpy.data.materials.new("ValMat")
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (0.72, 0.74, 0.78, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.55
+        for o in meshes:
+            if not o.data.materials:
+                o.data.materials.append(mat)
     smooth = sum(len(o.data.polygons) for o in meshes) >= 5000
     for o in meshes:
-        o.data.materials.clear()
-        o.data.materials.append(mat)
         for p in o.data.polygons:
             p.use_smooth = smooth
 
