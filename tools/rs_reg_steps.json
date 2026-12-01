@@ -1,0 +1,14 @@
+[
+ {"wait": 5},
+ {"js": "location.href='https://www.renderosity.com/register'", "print": "nav"},
+ {"wait": 9},
+ {"js": "(()=>{const g=window.grecaptcha;if(!g)return 'no grecaptcha';const c=Object.keys(g).filter(k=>/enterprise|client/i.test(k));return JSON.stringify({keys:Object.keys(g),hasEnterprise:!!g.enterprise,hasReady:!!g.ready,scripts:[...document.scripts].map(s=>s.src).filter(s=>/recaptcha/.test(s)).length})})()", "print": "grecaptcha"},
+ {"js": "(()=>{const g=window.grecaptcha; if(g&&g.enterprise&&g.enterprise.ready){let out='pending'; g.enterprise.ready(()=>{out='ready-ok'}); return 'scheduled:'+out} return 'no-enterprise'})()", "print": "ent-ready"},
+ {"wait": 3},
+ {"js": "(()=>{const f=document.querySelector('form[action$=\"/register\"]'); const set=(n,v)=>{const e=f.querySelector('[name=\"'+n+'\"]'); if(!e)return 'miss:'+n; const d=Object.getOwnPropertyDescriptor(e.constructor.prototype,'value'); d.set.call(e,v); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return 'ok';}; const u='arachne'+Date.now().toString().slice(-7); window.__u=u; return JSON.stringify({u:set('name','Walter Sperid'),un:set('username',u),em:set('email',u+'@gmail.com'),bd:set('birthday','1990-01-01'),p1:set('password','Arachne#2026!Ludorum'),p2:set('password_confirmation','Arachne#2026!Ludorum'),uname:u})})()", "print": "fill"},
+ {"wait": 6},
+ {"js": "(()=>{const t=[...document.querySelectorAll('textarea[name=\"g-recaptcha-response\"],input[name=\"g-recaptcha-response\"]')].map(e=>e.value.length); return JSON.stringify({tokens:t,gre:!!window.grecaptcha})})()", "print": "token"},
+ {"js": "(()=>{const b=document.querySelector('form[action$=\"/register\"] button[type=\"submit\"]'); b.click(); return 'clicked'})()", "print": "submit"},
+ {"wait": 12},
+ {"js": "JSON.stringify({url:location.href,title:document.title,h1:(document.querySelector('h1')||{}).innerText||'',body:(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,500)})", "print": "after"}
+]

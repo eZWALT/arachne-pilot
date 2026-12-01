@@ -1,0 +1,10 @@
+# assets are heavy pilot data, not source - keep repo clone light
+assets/
+# runtime output
+renders/*.png
+# caches
+__pycache__/
+*.pyc
+# scratch
+/tmp
+.DS_Store
