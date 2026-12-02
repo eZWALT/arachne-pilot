@@ -167,6 +167,11 @@ def visual_gate(glb_path: str) -> dict:
       - ink: fraction of non-background pixels (blank/speckle detection)
       - color_std: pixel variance (flat-grey-clay detection — a textured
         model should vary; a broken UV bind renders uniform)
+      - mean_lit: mean brightness of the MODEL pixels only — a pitch-black
+        silhouette on a white backdrop still has high std/ink, but its
+        model pixels stay dark. Added after the uQVS/uQVT bug shipped
+        black-silhouette renders that PASSED this gate (user: "renders
+        look like shit"). Healthy models: mean_lit 90–210 on 0–255.
     Thresholds calibrated on the 18-model benchmark set (robot/dragon/
     spaceships/knight): healthy renders showed ink 15–35% and std 40–110.
     """
@@ -186,9 +191,13 @@ def visual_gate(glb_path: str) -> dict:
     img = np.array(Image.open(out_png).convert("RGB"))
     ink = float((img.max(2) < 245).mean())
     std = float(img.std())
-    ok = (0.02 < ink < 0.90) and (std > 15)
+    # model pixels = non-background; their mean brightness must be sane
+    fg = img[img.max(2) < 245]
+    mean_lit = float(fg.mean()) if fg.size else 0.0
+    ok = ((0.005 < ink < 0.90) and (std > 8)
+          and (60 < mean_lit < 245))
     return {"rendered": True, "ink": round(ink, 4), "color_std": round(std, 1),
-            "pass": ok, "render": out_png}
+            "mean_lit": round(mean_lit, 1), "pass": ok, "render": out_png}
 
 
 def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):

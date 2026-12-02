@@ -143,6 +143,37 @@ HOOK = r"""
       } catch (e) {}
       return bt.apply(this, arguments);
     };
+
+    // Per-draw uniform capture: the OSGJS PBR vertex shader decodes positions
+    // as (Vertex.xyz + Vertex.w) * uQVS * const.zxy + uQVT and UVs as
+    // TexCoord0 * uQUV0.zw + uQUV0.xy. Without these, geometry collapses
+    // into a squashed blob (measured: robot folded into a thin sheet).
+    // Track the ACTIVE_PROGRAM per context and record the three uniforms at
+    // draw time via getUniformLocation + getUniform.
+    const up = proto.useProgram;
+    proto.useProgram = function (prog) {
+      try { const s = stateOf(this); s.curProg = prog || null; } catch (e) {}
+      return up.apply(this, arguments);
+    };
+    // getUniform needs the program object; the WebGL context keeps no API for
+    // "current program object", so we remember it per state and hand it to
+    // getUniform directly (prog_get).
+    const uniCache = new WeakMap();  // prog -> {qvs:loc, qvt:loc, quv0:loc}
+    const uniOf = (ctx, prog) => {
+      if (!prog) return null;
+      let c = uniCache.get(prog);
+      if (c === undefined) {
+        c = {
+          qvs: ctx.getUniformLocation(prog, 'uQVS'),
+          qvt: ctx.getUniformLocation(prog, 'uQVT'),
+          quv0: ctx.getUniformLocation(prog, 'uQUV0'),
+          mdl: ctx.getUniformLocation(prog, 'uModelMatrix'),
+        };
+        uniCache.set(prog, c);
+      }
+      return c;
+    };
+    const prog_get = (ctx, s) => s.curProg;
   // Record texture upload URLs: map tex obj -> source URL when possible.
   // Textures arrive either as HTMLImageElement (.src) via texImage2D or as
   // ImageBitmap (no src) via createImageBitmap(image) — hook BOTH paths and
@@ -158,27 +189,125 @@ HOOK = r"""
     } catch (e) {}
     return p;
   };
+  // fetch()ed textures: Sketchfab's OSGJS uses fetch(url).then(r.blob())
+  // for KTX2 uploads. Track blob -> url so compressedTexImage2D can resolve.
+  const blobUrl = new WeakMap();
+  const of_ = window.fetch ? window.fetch.bind(window) : null;
+  if (of_) window.fetch = function (u, opts) {
+    try {
+      const url = (typeof u === "string") ? u : (u && u.url) || null;
+      if (url && /textures|media\.sketchfab/.test(url)) {
+        const p = of_(u, opts);
+        // clone the response so the page's own .blob() still works
+        const r = p.then(r0 => r0);
+        p.then(r0 => {
+          try {
+            if (r0.clone) {
+              r0.clone().blob().then(b => {
+                try { blobUrl.set(b, url); } catch (e) {}
+              }).catch(() => {});
+            }
+          } catch (e) {}
+        }).catch(() => {});
+        return p;
+      }
+    } catch (e) {}
+    return of_(u, opts);
+  };
+  // Texture pixels by texture-object identity: KTX2/basis textures are
+  // transcoded in WASM and uploaded as raw Uint8Array pixels — the URL is
+  // lost by then. Instead of naming textures by URL, remember each texture
+  // object's level-0 pixels + dims at upload; at draw time we know WHICH
+  // texture object unit 0 has, and the drain side can match pixels to the
+  // downloaded texture files (exact byte match is impossible after transcode,
+  // but size + aspect + mean-color signatures match reliably).
+  const texPix = new WeakMap();      // tex obj -> {w,h,fmt,mean,png?}
   const ti = proto.texImage2D;
   proto.texImage2D = function (target, level, fmt, a, b, c, d, e2, f) {
     try {
       const s = stateOf(this);
-      // 6-arg overload: source is 6th; 9-arg: source is 9th
-      let src = null;
+      if (level === 0 && target === 0x0DE1) {
+        // 9-arg: (target, level, ifmt, width, height, border, format, type, src)
+        // 6-arg: (target, level, ifmt, format, type, src) — DOM source
+        let src = null, w = null, h = null;
+        if (arguments.length >= 9) { src = f; w = b; h = c; }
+        else if (arguments.length === 6) { src = c; w = a; h = b; }
+        if (src && src instanceof Uint8Array) {
+          try {
+            const n = src.length;
+            // format (a[6] in 9-arg, a[3] in 6-arg) tells channel count.
+            // internalformat (fmt arg) is often SRGB8_ALPHA8 etc.; the
+            // pixel FORMAT is what matters: RGB=6407 (3ch), RGBA=6408 (4ch).
+            const pfmt = arguments.length >= 9 ? e2 : b;
+            const ch = (pfmt === 6407) ? 3 : (pfmt === 6408) ? 4 : 0;
+            if (w && h && ch && n >= w * h * ch) {
+              let sum = 0;
+              const st = Math.max(1, Math.floor(n / 4096));
+              let cnt = 0;
+              for (let i = 0; i + 2 < n; i += st * ch) { sum += src[i] + src[i+1] + src[i+2]; cnt += 3; }
+              const unit = this.getParameter(0x84E2) || 0;
+              const tex = (s.texUnit || {})[unit] ||
+                          (Object.values(s.texUnit || {})[0] || null);
+              if (tex) texPix.set(tex, {w: w, h: h, ch: ch,
+                                        mean: cnt ? sum / cnt : 0});
+            }
+          } catch (e) {}
+        }
+      }
+      // URL-based naming (original path) still applies for DOM sources
+      let srcUrl = null;
       if (arguments.length >= 9 && f && (f.src || bmpUrl.get(f)))
-        src = f.src || bmpUrl.get(f);
+        srcUrl = f.src || bmpUrl.get(f);
       else if (arguments.length === 6 && c && (c.src || bmpUrl.get(c)))
-        src = c.src || bmpUrl.get(c);
-      if (src) {
+        srcUrl = c.src || bmpUrl.get(c);
+      if (srcUrl) {
         const unit = this.getParameter(0x84E2) || 0; // ACTIVE_TEXTURE
         const tex = (s.texUnit || {})[unit] ||
                     (Object.values(s.texUnit || {})[0] || null);
         if (tex) {
           s.texUrl = s.texUrl || new Map();
-          if (!s.texUrl.has(tex)) s.texUrl.set(tex, src);
+          if (!s.texUrl.has(tex)) s.texUrl.set(tex, srcUrl);
         }
       }
     } catch (e) {}
     return ti.apply(this, arguments);
+  };
+  // Sketchfab serves many textures as KTX2/basis-compressed via
+  // compressedTexImage2D — texImage2D never fires for those, so draws lose
+  // their texUrl mapping (crab: all 11 body submeshes had texUrl=null).
+  // The blob/arraybuffer overloads carry the raw bytes; KTX2 files start
+  // with the ASCII magic "KTX", and the viewer wraps uploads in Blobs only
+  // for fetch()-ed textures, so we can recover the URL from the fetch map.
+  const cti = proto.compressedTexImage2D;
+  proto.compressedTexImage2D = function (target, level, ifmt, w, h, bz,
+                                          /*src*/ g, /*f8*/ h8, /*i9*/ i9) {
+    try {
+      const s = stateOf(this);
+      const src = (arguments.length >= 7) ? g : null;
+      if (src && (src.src || bmpUrl.get(src))) {
+        const url = src.src || bmpUrl.get(src);
+        const unit = this.getParameter(0x84E2) || 0;
+        const tex = (s.texUnit || {})[unit] ||
+                    (Object.values(s.texUnit || {})[0] || null);
+        if (tex) {
+          s.texUrl = s.texUrl || new Map();
+          if (!s.texUrl.has(tex)) s.texUrl.set(tex, url);
+        }
+      } else if (src && src instanceof Blob) {
+        // fetch()ed texture blobs: match by URL via the fetch hook above
+        const unit = this.getParameter(0x84E2) || 0;
+        const tex = (s.texUnit || {})[unit] ||
+                    (Object.values(s.texUnit || {})[0] || null);
+        if (tex && blobUrl) {
+          const u = blobUrl.get(src);
+          if (u) {
+            s.texUrl = s.texUrl || new Map();
+            if (!s.texUrl.has(tex)) s.texUrl.set(tex, u);
+          }
+        }
+      }
+    } catch (e) {}
+    return cti.apply(this, arguments);
   };
     // WebGL2 VAOs: attribute pointers live in the bound VAO, not the context
     if (proto.bindVertexArray) {
@@ -244,6 +373,28 @@ HOOK = r"""
             if (tu) { texUrl = tu; break; }
           }
         } catch (e) {}
+        // pixel signature of the bound texture (KTX2-transcoded textures
+        // have no URL; match by size + mean color instead)
+        let tpix = null;
+        try {
+          const units = s.texUnit || {};
+          for (const u of Object.keys(units)) {
+            const t = texPix.get(units[u]);
+            if (t) { tpix = t; break; }
+          }
+        } catch (e) {}
+        // per-draw quantization uniforms (see useProgram hook above)
+        let q = null;
+        try {
+          const c = uniOf(ctx, s.curProg);
+          if (c && (c.qvs || c.qvt || c.quv0)) {
+            q = {
+              qvs: c.qvs ? Array.from(ctx.getUniform(prog_get(ctx, s), c.qvs) || []) : null,
+              qvt: c.qvt ? Array.from(ctx.getUniform(prog_get(ctx, s), c.qvt) || []) : null,
+              quv0: c.quv0 ? Array.from(ctx.getUniform(prog_get(ctx, s), c.quv0) || []) : null,
+            };
+          }
+        } catch (e) {}
         G.draws.push(Object.assign({
           ctx: s.cid,
           vao: s.curVao ? 1 : 0,
@@ -251,6 +402,8 @@ HOOK = r"""
           attrs: Object.keys(set).map(k => Object.assign({loc: +k}, set[k])),
           time: Date.now(),
           texUrl: texUrl,
+          tpix: tpix,
+          q: q,
         }, extra));
         if (G.draws.length > 4000) G.draws.splice(0, 2000);
       } catch (e) {}

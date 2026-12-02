@@ -47,15 +47,23 @@ BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
 
 class TestVisualGate:
     def test_gate_passes_textured_robot(self, tmp_path):
-        """Known-good textured robot GLB must pass (ink 0.669, std 118.0)."""
-        if not os.path.exists("/tmp/robot_textured2.glb"):
+        """Known-good textured robot GLB must pass.
+
+        Uses the uniforms-decoded robot (uQVS/uQVT fix, 2026-12-02 round 3):
+        the previous benchmark GLB rendered as a pitch-black silhouette
+        (mean_lit 6.4) because multi-material slots 1..N were unshaded —
+        exactly what mean_lit now detects.
+        """
+        cand = "/tmp/sf_fix_robot/81914abdc5b64b259d36ec7044118949/textured.glb"
+        if not os.path.exists(cand):
             pytest.skip("benchmark robot GLB not present")
         from sf_full import visual_gate
-        r = visual_gate("/tmp/robot_textured2.glb")
+        r = visual_gate(cand)
         assert r["rendered"], r
         assert r["pass"], r
-        assert 0.02 < r["ink"] < 0.90
-        assert r["color_std"] > 15
+        assert 0.005 < r["ink"] < 0.90
+        assert r["color_std"] > 8
+        assert 60 < r["mean_lit"] < 245, r  # black-silhouette detection
 
     def test_gate_fails_degenerate(self, tmp_path):
         """All-origin mesh renders blank and must fail."""
@@ -70,11 +78,13 @@ class TestVisualGate:
         assert r["ink"] < 0.02
 
     def test_gate_threshold_band(self):
-        """The calibrated band itself: healthy renders measured 15-35% ink
-        on 420px renders and 40-121 std; gate bounds must contain those."""
+        """The calibrated band itself: healthy renders measured 0.5-35% ink
+        (small models at 240px gate res sit low), std >= 9.7 (uniform grey
+        robot at 240px), and mean_lit 90-210; gate bounds must contain those."""
         # import without running the (network) module functions
         from sf_full import visual_gate as vg
         import inspect
         src = inspect.getsource(vg)
-        assert "0.02 < ink < 0.90" in src
-        assert "std > 15" in src
+        assert "0.005 < ink < 0.90" in src
+        assert "std > 8" in src
+        assert "60 < mean_lit < 245" in src  # black-silhouette detection

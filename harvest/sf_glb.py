@@ -91,6 +91,7 @@ def reconstruct_pos_uv(m, raw):
     verts, uvs, faces = [], [], []
     face_ranges = []          # per submesh: (start, end) face indices
     submesh_order = []       # per submesh: texture URL or None (upload order)
+    submesh_tpix = []        # per submesh: bound-texture pixel signature
     tri_seen = set()
     seen_sig = {}   # core -> had_uvs
     for g in m.get("draws") or []:
@@ -117,10 +118,36 @@ def reconstruct_pos_uv(m, raw):
         seen_sig[core] = has_uv_loc
         ptyp = int(p.get("type") or 5126)
         psize = int(p.get("size") or 3)
-        if ptyp == 5123 and psize == 4 and p.get("norm"):
-            # OSGJS quantized: u16x4 with vertexAttribPointer(norm=true) ->
-            # [-1,1] via v/65535*2-1. decode_attr ALSO normalizes if we pass
-            # norm; do it exactly once, here.
+        q = g.get("q") or {}
+        qvs = q.get("qvs")
+        qvt = q.get("qvt")
+        # OSGJS PBR vertex shader (captured verbatim from the live viewer,
+        # tools/sf_shader_capture.py):
+        #   vec3 localVertex = Vertex.xyz;
+        #   localVertex += Vertex.w;                      (w is a bias)
+        #   localVertex = localVertex * uQVS * vec3(6.22,1.37,6.69).zxy + uQVT;
+        # Vertex arrives as normalized u16x4 (vertexAttribPointer norm=true),
+        # so each component v in [0,1] maps to (v*2-1) BEFORE the shader.
+        # The .zxy swizzle applies AFTER uQVS multiplies componentwise.
+        if ptyp == 5123 and psize == 4 and p.get("norm") and qvs and qvt:
+            vals = decode_attr(raw[(g["ctx"], p["gid"])],
+                              {**p, "norm": False})
+            SWZ = (6.221324772052748, 1.3731705151973177,
+                   6.685696977423178)          # constant from the GLSL
+            swz = (SWZ[2], SWZ[0], SWZ[1])     # .zxy
+            pos = []
+            for v in vals:
+                # WebGL normalizes UNSIGNED_SHORT (5123) to [0, 1], NOT
+                # [-1, 1] (that's for signed types). The shader receives
+                # Vertex.xyz in [0,1] and Vertex.w in [0,1].
+                x = (v[0] / 65535.0) + (v[3] / 65535.0)
+                y = (v[1] / 65535.0) + (v[3] / 65535.0)
+                z = (v[2] / 65535.0) + (v[3] / 65535.0)
+                pos.append((x * qvs[0] * swz[0] + qvt[0],
+                           y * qvs[1] * swz[1] + qvt[1],
+                           z * qvs[2] * swz[2] + qvt[2]))
+        elif ptyp == 5123 and psize == 4 and p.get("norm"):
+            # Legacy decode (no uniforms captured): u16x4 normalized to [-1,1].
             vals = decode_attr(raw[(g["ctx"], p["gid"])],
                               {**p, "norm": False})
             pos = [(v[0] / 65535 * 2 - 1, v[1] / 65535 * 2 - 1,
@@ -193,7 +220,8 @@ def reconstruct_pos_uv(m, raw):
         uvs.extend(uv if uv else [(0.0, 0.0)] * len(pos))
         face_ranges.append((sub_start, len(faces)))
         submesh_order.append(g.get("texUrl"))
-    return verts, uvs, faces, face_ranges, submesh_order
+        submesh_tpix.append(g.get("tpix"))
+    return verts, uvs, faces, face_ranges, submesh_order, submesh_tpix
 
 
 # ------------------------------------------------------------- materials --
@@ -310,6 +338,19 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
     V = np.array(verts, np.float32)
     U = np.array(uvs, np.float32)
     F = np.array(faces, np.uint32) if len(faces) else np.zeros((0, 3), np.uint32)
+
+    # Scene normalization: Sketchfab scenes live in arbitrary world units
+    # (the robot spans 82 units on x — uQVT/uQVS are world-space). glTF
+    # consumers expect ~[-1,1]. Fit to the unit cube and stand the model
+    # up: OSGJS is Z-up, glTF is Y-up, so (x, y, z) -> (x, -z, y).
+    if len(V):
+        mn = V.min(axis=0)
+        mx = V.max(axis=0)
+        ext = np.maximum(mx - mn, 1e-9)
+        # aspect-preserving fit into [-1,1] on the longest axis, centered
+        V = ((V - (mn + ext) / 2.0) / (ext.max() / 2.0)).astype(np.float32)
+        V = V[:, [0, 2, 1]].copy()           # Z-up -> Y-up
+        V[:, 1] *= -1
 
     # material names in scene order (embed dict order)
     mat_names = list(mat_map.keys())
@@ -542,6 +583,68 @@ def _off(chunks, i):
     return o
 
 
+def match_tpix(tex_dir: str, mat_map: dict, submesh_tpix: list,
+               submesh_urls: list) -> list:
+    """Recover submesh -> material-name by matching the bound texture's
+    pixel signature (w, h, mean) against the downloaded texture files.
+
+    KTX2/basis textures are transcoded in WASM and uploaded as raw pixel
+    arrays, so the URL is unrecoverable at upload time. Instead the harvest
+    records {w, h, mean} of the bound texture at draw time; we compute the
+    same signature for every AlbedoPBR texture of every material and pick
+    the best match (dims exact, mean closest). Returns a list of material
+    names (or None where no signature exists).
+    """
+    import numpy as np
+    from PIL import Image
+    # precompute signature per texture file on disk
+    sig = {}  # tex uid -> (w, h, mean)
+    try:
+        files = os.listdir(tex_dir)
+    except OSError:
+        files = []
+    for f in files:
+        uid = f.rsplit(".", 1)[0]
+        try:
+            img = Image.open(os.path.join(tex_dir, f)).convert("RGB")
+            a = np.asarray(img, dtype=np.float64)
+            sig[uid] = (img.size[0], img.size[1], a.mean())
+        except Exception:
+            continue
+    # material name -> candidate signatures (all channels)
+    mat_sigs = {}
+    for mname, ch in mat_map.items():
+        cands = []
+        for uid in (ch.get("AlbedoPBR"), ch.get("DiffuseColor"),
+                    ch.get("DiffusePBR")):
+            if uid and uid in sig:
+                cands.append((mname, sig[uid]))
+        if cands:
+            mat_sigs.setdefault(mname, []).extend(cands)
+    if not mat_sigs or not submesh_tpix:
+        return [None] * len(submesh_tpix)
+    flat = [(mn, s) for mn, lst in mat_sigs.items() for (_, s) in lst]
+    out = []
+    for t in submesh_tpix:
+        if not t:
+            out.append(None)
+            continue
+        best, best_d = None, 1e30
+        for mn, (w, h, mean) in flat:
+            # dims must match exactly (or be a 2x mipmap), mean within range
+            dw = abs(w - t.get("w", -1)) / max(w, 1)
+            dh = abs(h - t.get("h", -1)) / max(h, 1)
+            if dw > 0.01 and abs(w * 2 - t.get("w", -1)) > 0.01 * max(w, 1):
+                continue
+            if dh > 0.01 and abs(h * 2 - t.get("h", -1)) > 0.01 * max(h, 1):
+                continue
+            d = abs(mean - t.get("mean", 1e9))
+            if d < best_d:
+                best_d, best = d, mn
+        out.append(best if best_d < 40 else None)  # mean 0-255; 40 = loose
+    return out
+
+
 def main_argv(argv=None):
     """Programmatic entry (used by harvest/sf_full.py)."""
     ap = argparse.ArgumentParser()
@@ -552,19 +655,41 @@ def main_argv(argv=None):
     a = ap.parse_args(argv)
 
     m, raw = load_draw_state(a.dir)
-    verts, uvs, faces, face_ranges, submesh_urls = reconstruct_pos_uv(m, raw)
+    (verts, uvs, faces, face_ranges, submesh_urls,
+     submesh_tpix) = reconstruct_pos_uv(m, raw)
     verts, faces, face_ranges = prune_ground_plane(verts, faces, face_ranges)
     # empty ranges (submeshes fully deduped away, e.g. hitbox quads) must
     # not participate in the material-count alignment below
     face_ranges = [(s, e) for (s, e) in face_ranges if e > s]
     mat_map = embed_materials(a.uid)
-    # scene-graph order mapping: submesh i -> materials dict entry i.
-    # OSGJS serializes the scene and the embed's materials map in traversal
-    # order; the mesh draws appear in the same order (verified stable
-    # [9,12,15,18] per frame on the robot benchmark).
+    # Material binding, in priority order:
+    #   1. URL captured at texImage2D (works for plain JPEG/PNG textures).
+    #   2. Pixel-signature match (KTX2-transcoded textures have no URL at
+    #      upload time) — needs >= 1 non-null signature to be useful.
+    #   3. Scene-graph order (submesh i -> material i) when counts align.
     mat_names = [k for k in mat_map.keys()]
-    submesh_mats = (mat_names[:len(face_ranges)] if face_ranges
-                    and len(mat_names) == len(face_ranges) else None)
+    # 1+2: per-submesh material via URL hash or pixel match
+    url_mats = {}
+    for mname, ch in mat_map.items():
+        for uid in ch.values():
+            url_mats[uid] = mname
+    submesh_mats = [None] * len(face_ranges)
+    for i, (u, tp) in enumerate(zip(submesh_urls, submesh_tpix)):
+        if u:
+            # URL like .../textures/<dir>/<uid>.<fmt>?...
+            mu = re.search(r"([a-f0-9]{32})", u)
+            if mu and mu.group(1) in url_mats:
+                submesh_mats[i] = url_mats[mu.group(1)]
+    if any(v is None for v in submesh_mats) and any(
+            t is not None for t in submesh_tpix):
+        pm = match_tpix(a.tex, mat_map, submesh_tpix, submesh_urls)
+        submesh_mats = [a or b for a, b in zip(submesh_mats, pm)]
+    if all(v is None for v in submesh_mats):
+        submesh_mats = (mat_names[:len(face_ranges)] if face_ranges
+                        and len(mat_names) == len(face_ranges) else None)
+    # drop Nones by falling back to first material for unmatched submeshes
+    if submesh_mats and mat_names:
+        submesh_mats = [v or mat_names[0] for v in submesh_mats]
     build_glb(verts, uvs, faces, a.tex, mat_map, a.out,
               face_ranges=face_ranges, submesh_mats=submesh_mats)
     return a.out

@@ -92,8 +92,16 @@ def main():
         bsdf.inputs["Roughness"].default_value = 0.55
         bsdf.inputs["Metallic"].default_value = 0.0
         for o in meshes:
+            # Fill EVERY existing slot, then point all polygons at slot 0.
+            # Clearing and appending one material leaves slot 0 populated but
+            # polygons with material_index 1..N unshaded -> pitch-black faces
+            # (Blender 5.3 multi-primitive glTF imports reproduce this).
+            n_slots = len(o.data.materials)
             o.data.materials.clear()
-            o.data.materials.append(mat)
+            for _ in range(max(n_slots, 1)):
+                o.data.materials.append(mat)
+            for p in o.data.polygons:
+                p.material_index = 0
     else:
         # meshes without any material (STL etc.) still need something visible
         mat = bpy.data.materials.new("ValMat")
@@ -145,7 +153,10 @@ def main():
     target.location = center
 
     az, el = math.radians(yaw), math.radians(-pitch)
-    dist = maxdim * 1.55
+    # 1.9x gives comfortable margin on elongated models (arms, wings) that
+    # 1.55x clipped. Camera is auto-framed via TRACK_TO, so only distance
+    # needs the bump.
+    dist = maxdim * 1.9
     cam.location = center + dist * Vector(
         (math.cos(el) * math.sin(az),
          math.cos(el) * math.cos(az),
