@@ -51,6 +51,28 @@ def import_mesh(path):
     elif ext == ".dae":
         ok = _call_first([ops.wm.collada_import, ops.import_scene.collada],
                          filepath=path)
+    elif ext == ".blend":
+        # .blend is not "imported" — open it as the main file and pull its
+        # objects into a fresh scene. Many harvested .blend files keep meshes
+        # at the scene root (no collections), so linking collections alone
+        # finds nothing. Instead: open the file, copy every MESH object
+        # into a new scene.
+        ok = True
+        meshes_before = set(m.name for m in bpy.data.meshes)
+        try:
+            bpy.ops.wm.open_mainfile(filepath=path)
+        except Exception:
+            raise RuntimeError(f"cannot open {path}")
+        # collect mesh objects from the opened file
+        found = [o for o in bpy.data.objects if o.type == "MESH"]
+        if not found:
+            raise RuntimeError(f"no meshes in {path}")
+        # move them all into the current (opened) scene — they already are;
+        # main() reads bpy.context.scene.objects, so just proceed.
+        ok = True
+    elif ext in (".3ds",):
+        ok = _call_first([ops.wm.import_scene.autodesk_3ds,
+                         ops.import_scene.autodesk_3ds], filepath=path)
     else:
         ok = _call_first([ops.wm.obj_import, ops.import_scene.obj],
                          filepath=path)
@@ -68,8 +90,16 @@ def main():
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     import_mesh(in_path)
-
+    # .blend path: open_mainfile REPLACED the empty factory scene; make sure
+    # the target objects are in the CURRENT scene (they are, by construction)
+    # and nothing else is needed.
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not meshes:
+        # meshes may sit in the file but be unlinked from any scene
+        meshes = [o for o in bpy.data.objects if o.type == "MESH"
+                  and o.name not in bpy.context.scene.objects]
+        for o in meshes:
+            bpy.context.scene.collection.objects.link(o)
     if not meshes:
         raise RuntimeError("no mesh objects after import")
 
