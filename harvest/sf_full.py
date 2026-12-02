@@ -160,6 +160,37 @@ def obj_counts(path: str) -> tuple[int, int]:
 
 # ------------------------------------------------------------------- main --
 
+def visual_gate(glb_path: str) -> dict:
+    """Automated render sanity gate (VLM recommendation, 2026-12-02 round 2).
+
+    Renders the textured GLB headlessly and checks:
+      - ink: fraction of non-background pixels (blank/speckle detection)
+      - color_std: pixel variance (flat-grey-clay detection — a textured
+        model should vary; a broken UV bind renders uniform)
+    Thresholds calibrated on the 18-model benchmark set (robot/dragon/
+    spaceships/knight): healthy renders showed ink 15–35% and std 40–110.
+    """
+    import subprocess as sp
+    out_png = glb_path.rsplit(".", 1)[0] + "_render.png"
+    blender = "/Applications/Blender.app/Contents/MacOS/Blender"
+    if not os.path.exists(blender):
+        return {"rendered": False, "reason": "no-blender"}
+    r = sp.run([blender, "-b", "--python",
+                os.path.join(ROOT, "scripts", "blender_render.py"), "--",
+                glb_path, out_png, "240", "25", "-14", "0", "1"],
+               capture_output=True, timeout=180, text=True)
+    if not os.path.exists(out_png):
+        return {"rendered": False, "reason": "render-failed"}
+    import numpy as np
+    from PIL import Image
+    img = np.array(Image.open(out_png).convert("RGB"))
+    ink = float((img.max(2) < 245).mean())
+    std = float(img.std())
+    ok = (0.02 < ink < 0.90) and (std > 15)
+    return {"rendered": True, "ink": round(ink, 4), "color_std": round(std, 1),
+            "pass": ok, "render": out_png}
+
+
 def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     t0 = time.time()
     meta = model_meta or http_json(f"{API}/models/{uid}")
@@ -204,6 +235,15 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     gate = None
     if rep_f and nf:
         gate = abs(nf - rep_f) / rep_f
+    # visual gate (VLM recommendation): render + ink/color checks. Runs only
+    # when the GLB build succeeded; costs ~2.5 s headless Blender per model.
+    vgate = {"rendered": False, "reason": glb_error or "no-glb"}
+    if obj and not glb_error:
+        try:
+            vgate = visual_gate(os.path.join(out, "textured.glb"))
+        except Exception as e:
+            vgate = {"rendered": False, "reason": f"{type(e).__name__}: {e}"}
+
     manifest = {
         "uid": uid,
         "name": meta.get("name"),
@@ -216,6 +256,7 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
                  "textures": len(tex_manifest)},
         "face_gate_delta": gate,
         "glb_error": glb_error if obj else "no-geometry",
+        "visual_gate": vgate,
         "textures": tex_manifest,
         "elapsed_s": round(time.time() - t0, 1),
     }
