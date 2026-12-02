@@ -173,9 +173,23 @@ def main():
         lc.track_axis = "TRACK_NEGATIVE_Z"
         lc.up_axis = "UP_Y"
 
-    studio_light("key", 35, 25, 2.2, 0.9)
-    studio_light("fill", -60, 10, 0.9, 1.6)
-    studio_light("rim", 175, 35, 1.4, 0.7)
+    studio_light("key", 35, 25, 3.5, 0.9)
+    studio_light("fill", -60, 10, 1.6, 1.6)
+    studio_light("rim", 175, 35, 2.2, 0.7)
+
+    # ambient fill so textured models don't sink into shadow (official
+    # Sketchfab viewer uses bright ambient + env)
+    amb = bpy.data.lights.new("amb", "AREA")
+    amb.energy = 1.2 * maxdim * maxdim
+    amb.size = maxdim * 2.5
+    amb.shape = "SQUARE"
+    amb_obj = bpy.data.objects.new("amb", amb)
+    scene.collection.objects.link(amb_obj)
+    amb_obj.location = center + Vector((0, 0, maxdim * 1.2))
+    ac = amb_obj.constraints.new("TRACK_TO")
+    ac.target = target
+    ac.track_axis = "TRACK_NEGATIVE_Z"
+    ac.up_axis = "UP_Y"
 
     # render settings: Cycles + denoise, deterministic
     scene.render.engine = "CYCLES"

@@ -107,7 +107,7 @@ HOOK = r"""
       s.target[gid] = target;
     } catch (e) {}
   };
-  const W = (proto, K) => {
+    const W = (proto, K) => {
     if (!proto || proto.__geowrapped) return;
     proto.__geowrapped = true;
 
@@ -128,6 +128,58 @@ HOOK = r"""
             if (buf) gidOf(s, buf); } catch (e) {}
       return ob.apply(this, arguments);
     };
+    // Texture bindings: remember the last TEXTURE_2D bound to each texture
+    // unit, so draws can be mapped to their material. The 2D texture object
+    // is matched to a CDN URL via theTexImage URL recorded at texImage2D time.
+    const bt = proto.bindTexture;
+    proto.bindTexture = function (target, tex) {
+      try {
+        if (target === 0x0DE1 /* TEXTURE_2D */) {
+          const s = stateOf(this);
+          const unit = (s.getParameter && s.getParameter(0x84E2)) || 0; // ACTIVE_TEXTURE
+          s.texUnit = s.texUnit || {};
+          s.texUnit[unit] = tex || null;
+        }
+      } catch (e) {}
+      return bt.apply(this, arguments);
+    };
+  // Record texture upload URLs: map tex obj -> source URL when possible.
+  // Textures arrive either as HTMLImageElement (.src) via texImage2D or as
+  // ImageBitmap (no src) via createImageBitmap(image) — hook BOTH paths and
+  // remember the originating URL on the bitmap via a WeakMap.
+  const bmpUrl = new WeakMap();
+  const cib = (window.createImageBitmap ?
+               window.createImageBitmap.bind(window) : null);
+  if (cib) window.createImageBitmap = function (img) {
+    const p = cib.apply(window, arguments);
+    try {
+      const u = (img && (img.src || bmpUrl.get(img))) || null;
+      if (u) p.then(bmp => { try { bmpUrl.set(bmp, u); } catch (e) {} });
+    } catch (e) {}
+    return p;
+  };
+  const ti = proto.texImage2D;
+  proto.texImage2D = function (target, level, fmt, a, b, c, d, e2, f) {
+    try {
+      const s = stateOf(this);
+      // 6-arg overload: source is 6th; 9-arg: source is 9th
+      let src = null;
+      if (arguments.length >= 9 && f && (f.src || bmpUrl.get(f)))
+        src = f.src || bmpUrl.get(f);
+      else if (arguments.length === 6 && c && (c.src || bmpUrl.get(c)))
+        src = c.src || bmpUrl.get(c);
+      if (src) {
+        const unit = this.getParameter(0x84E2) || 0; // ACTIVE_TEXTURE
+        const tex = (s.texUnit || {})[unit] ||
+                    (Object.values(s.texUnit || {})[0] || null);
+        if (tex) {
+          s.texUrl = s.texUrl || new Map();
+          if (!s.texUrl.has(tex)) s.texUrl.set(tex, src);
+        }
+      }
+    } catch (e) {}
+    return ti.apply(this, arguments);
+  };
     // WebGL2 VAOs: attribute pointers live in the bound VAO, not the context
     if (proto.bindVertexArray) {
       const bva = proto.bindVertexArray;
@@ -182,12 +234,23 @@ HOOK = r"""
       try {
         const s = stateOf(ctx);
         const set = s.curVao ? (s.vaoSet.get(s.curVao) || {}) : s.defaultSet;
+        // resolve ALL bound TEXTURE_2D units to their CDN URL (mesh shaders
+        // may sample from any unit; the albedo is usually the first found)
+        let texUrl = null;
+        try {
+          const units = s.texUnit || {};
+          for (const u of Object.keys(units)) {
+            const tu = s.texUrl && s.texUrl.get(units[u]);
+            if (tu) { texUrl = tu; break; }
+          }
+        } catch (e) {}
         G.draws.push(Object.assign({
           ctx: s.cid,
           vao: s.curVao ? 1 : 0,
           idxGid: gidOf(s, s.bound[34963]),
           attrs: Object.keys(set).map(k => Object.assign({loc: +k}, set[k])),
           time: Date.now(),
+          texUrl: texUrl,
         }, extra));
         if (G.draws.length > 4000) G.draws.splice(0, 2000);
       } catch (e) {}

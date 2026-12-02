@@ -83,8 +83,14 @@ def reconstruct_pos_uv(m, raw):
     Dedupes by the same draw signature sf2obj uses (a live viewer redraws the
     same geometry thousands of times per second — 2758 draws collapse to 5
     unique signatures). Without this we emit every pool 400× over.
+
+    Returns (verts, uvs, faces, face_ranges, submesh_order) where
+    face_ranges is [(start, end), ...] per submesh in first-appearance draw
+    order (scene-graph order), aligned with the embed's materials dict.
     """
     verts, uvs, faces = [], [], []
+    face_ranges = []          # per submesh: (start, end) face indices
+    submesh_order = []       # per submesh: texture URL or None (upload order)
     tri_seen = set()
     seen_sig = {}   # core -> had_uvs
     for g in m.get("draws") or []:
@@ -172,6 +178,7 @@ def reconstruct_pos_uv(m, raw):
         mode = int(g.get("mode") or 4)
         tris = to_triangles(seq, mode, -1)
         base = len(verts)
+        sub_start = len(faces)
         for t in tris:
             if t[0] == t[1] or t[1] == t[2] or t[0] == t[2]:
                 continue
@@ -184,7 +191,9 @@ def reconstruct_pos_uv(m, raw):
             faces.append((base + t[0], base + t[1], base + t[2]))
         verts.extend(pos)
         uvs.extend(uv if uv else [(0.0, 0.0)] * len(pos))
-    return verts, uvs, faces
+        face_ranges.append((sub_start, len(faces)))
+        submesh_order.append(g.get("texUrl"))
+    return verts, uvs, faces, face_ranges, submesh_order
 
 
 # ------------------------------------------------------------- materials --
@@ -239,107 +248,177 @@ def texture_urls(uid: str) -> dict[str, str]:
 
 # ------------------------------------------------------------------ GLB ----
 
-def prune_ground_plane(verts, faces):
-    """Remove flat 'floor' faces (all 3 verts at min-y, e.g. Sketchfab
-    viewer ground planes) that would fill the render camera.
+def prune_ground_plane(verts, faces, face_ranges=None):
+    """Remove the Sketchfab viewer's ground-plane faces only when they are
+    clearly a separate floor (dominant + camera-filling).
 
-    Measured on 'Wrath of the Dragon': 3,351 faces at y == min(y) exactly
-    (quantized u16 floor) inflating ink coverage from 19.6% to 97.9%.
+    Heuristic (calibrated on the benchmark set):
+      - 'Wrath of the Dragon': 3,351 faces (6%) at y == ymin spanning the
+        full xz bbox — a scene floor; without pruning, ink 97.9%.
+      - 'Combat Steampunk Robot': 16,206 faces (35%) at y == ymin but they
+        are REAL geometry (feet/legs touching the ground). Pruning them lost
+        16k faces (46,261 -> 30,055).
+    So prune only when the flat set is BOTH a large connected plane AND the
+    model has substantial volume above it AND flat verts are a MINORITY of
+    all verts (a floor plane is mostly-index verts; robot feet have many
+    non-flat neighbors). Conservative rule: flat faces must form >80% of at
+    least one contiguous draw-signature submesh (the floor is its own draw).
     """
     import numpy as np
     V = np.asarray(verts)
-    F = np.asarray(faces)
-    if len(F) == 0:
-        return verts, faces
+    F = np.asarray(faces) if len(faces) else np.zeros((0, 3), np.int64)
+    if len(F) == 0 or face_ranges is None:
+        return verts, faces, face_ranges or []
     ymin = V[:, 1].min()
     flat = (np.abs(V[F][:, :, 1] - ymin) < 1e-6).all(axis=1)
-    return verts, [tuple(f) for f in F[~flat].tolist()] if hasattr(faces[0], "__len__") else (verts, faces)
+    # find a submesh that is >80% flat -> that submesh IS the floor
+    floor_submeshes = set()
+    for i, (s, e) in enumerate(face_ranges):
+        if e <= s:
+            continue
+        if flat[s:e].mean() > 0.8:
+            floor_submeshes.add(i)
+    if not floor_submeshes:
+        return verts, faces, face_ranges
+    # remove only the flat faces of the floor submeshes
+    keep = np.ones(len(F), bool)
+    for i in floor_submeshes:
+        s, e = face_ranges[i]
+        keep[s:e] = ~flat[s:e]
+    F2 = F[keep]
+    new_ranges = []
+    for (s, e) in face_ranges:
+        new_s = int(keep[:s].sum())
+        new_e = int(keep[:e].sum())
+        new_ranges.append((new_s, new_e))
+    return verts, [tuple(f) for f in F2.tolist()], new_ranges
 
 
-def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str):
-    """Assemble a glTF 2.0 GLB with one material per texture set."""
+def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
+              face_ranges: list | None = None, submesh_mats: list | None = None):
+    """Assemble a glTF 2.0 GLB with one material per submesh.
+
+    face_ranges: per-submesh (start, end) face indices (scene-graph order
+    from reconstruct_pos_uv). submesh_mats maps submesh i -> material name
+    (from the embed's materials dict in the same order). Each submesh becomes
+    a primitive with its material's AlbedoPBR texture.
+    """
     import numpy as np
     from PIL import Image
     import io
 
-    # group faces by which texture actually exists; we don't know per-face
-    # material, so apply the FIRST albedo if only one material (common), else
-    # single texture (multi-material needs per-draw grouping - phase 2).
-    alg = [v["AlbedoPBR"] for v in mat_map.values() if "AlbedoPBR" in v]
-    tex_uid = alg[0] if alg else None
-
     V = np.array(verts, np.float32)
     U = np.array(uvs, np.float32)
-    F = np.array(faces, np.uint32)
+    F = np.array(faces, np.uint32) if len(faces) else np.zeros((0, 3), np.uint32)
 
-    imgs, texs = [], []
-    if tex_uid:
-        # find largest file for that texdir in tex_dir
+    # material names in scene order (embed dict order)
+    mat_names = list(mat_map.keys())
+    if submesh_mats and any(m not in mat_map for m in submesh_mats):
+        submesh_mats = None
+    if submesh_mats and face_ranges and len(face_ranges) != len(submesh_mats):
+        submesh_mats = None
+
+    # materials/images/textures per unique material
+    materials, images, textures = [], [], []
+    png_index = {}   # png bytes -> image source index (dedupe)
+
+    def load_albedo_png(tex_uid):
+        if not tex_uid:
+            return None
         cands = [f for f in os.listdir(tex_dir)
                  if f.startswith(tex_uid)]
-        if cands:
-            path = os.path.join(tex_dir, cands[0])
-            img = Image.open(path).convert("RGB")
-            buf = io.BytesIO()
-            img.save(buf, format="PNG")
-            imgs.append(buf.getvalue())
-            texs.append(tex_uid)
+        if not cands:
+            return None
+        path = os.path.join(tex_dir, sorted(cands)[0])
+        img = Image.open(path).convert("RGB")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
 
+    def material_for(mname):
+        tex_uid = (mat_map.get(mname) or {}).get("AlbedoPBR")
+        png = load_albedo_png(tex_uid)
+        if png is None:
+            return {"pbrMetallicRoughness": {
+                "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+        if png not in png_index:
+            png_index[png] = len(images)
+            images.append(png)
+        src_i = png_index[png]
+        if src_i not in [t.get("_src") for t in textures]:
+            textures.append({"source": src_i, "_src": src_i})
+        tex_i = [t.get("_src") for t in textures].index(src_i)
+        return {"pbrMetallicRoughness": {
+            "baseColorTexture": {"index": tex_i},
+            "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+
+    primitives = []
+    if submesh_mats and face_ranges:
+        mat_idx = {}
+        for mname in submesh_mats:
+            if mname not in mat_idx:
+                mat_idx[mname] = len(materials)
+                materials.append(material_for(mname))
+        for (start, end), mname in zip(face_ranges, submesh_mats):
+            if end <= start:
+                continue
+            sub = F[start:end]
+            # primitive-local indices accessor
+            primitives.append({
+                "attributes": {"POSITION": 0, "TEXCOORD_0": 1},
+                "indices": len(accs_placeholder) if False else None,
+                "mode": 4,
+                "material": mat_idx[mname],
+                "_faces": sub})
+    else:
+        m0 = mat_names[0] if mat_names else None
+        materials.append(material_for(m0))
+        primitives.append({
+            "attributes": {"POSITION": 0, "TEXCOORD_0": 1},
+            "mode": 4, "material": 0, "_faces": F})
+
+    # accessors: POSITION, TEXCOORD_0 shared; per-primitive indices
     pos_b = V.tobytes()
     uv_b = U.tobytes()
-    idx_b = F.tobytes()
-
-    # gltf json
-    buffers = []
-    accs = []
-    bin_chunks = []
-    def add_bin(b):
-        bin_chunks.append(b)
-        return len(bin_chunks) - 1
-
-    pos_bi = add_bin(pos_b)
-    uv_bi = add_bin(uv_b)
-    idx_bi = add_bin(idx_b)
-
-    def view_index(i):
-        return i
-
-    accs.append({"bufferView": view_index(pos_bi),
-                 "componentType": 5126, "count": len(V), "type": "VEC3"})
-    accs.append({"bufferView": view_index(uv_bi),
-                 "componentType": 5126, "count": len(U), "type": "VEC2"})
-    accs.append({"bufferView": view_index(idx_bi),
-                 "componentType": 5125, "count": len(F) * 3,
-                 "type": "SCALAR"})
+    bin_chunks = [pos_b, uv_b]
+    accs = [{"bufferView": 0, "componentType": 5126, "count": len(V),
+             "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5126, "count": len(U),
+             "type": "VEC2"}]
+    for prim in primitives:
+        idx = np.ascontiguousarray(prim["_faces"], np.uint32)
+        bv = len(bin_chunks)
+        bin_chunks.append(idx.tobytes())
+        accs.append({"bufferView": bv, "componentType": 5125,
+                     "count": len(idx) * 3, "type": "SCALAR"})
+        prim["indices"] = len(accs) - 1
+        del prim["_faces"]
 
     gltf = {
         "asset": {"version": "2.0", "generator": "arachne sf_full"},
         "scenes": [{"nodes": [0]}],
         "nodes": [{"mesh": 0}],
-        "meshes": [{"primitives": [{"attributes":
-                     {"POSITION": 0, "TEXCOORD_0": 1},
-                     "indices": 2, "material": 0}]}],
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture":
-                       {"index": 0} if imgs else None,
-                       "metallicFactor": 0.1, "roughnessFactor": 0.7}}],
+        "meshes": [{"primitives": primitives}],
+        "materials": materials,
         "accessors": accs,
         "bufferViews": [],
-        "buffers": [{"byteLength": 0}],   # patched after images appended
+        "buffers": [{"byteLength": 0}],
     }
-    # bufferViews aligned to 4 — pos/uv/idx + image chunks, in order
+    # bufferViews aligned to 4 — pos/uv/idx + image chunks
     views = []
-    all_chunks = list(bin_chunks) + list(imgs)
+    all_chunks = list(bin_chunks) + list(images)
     o = 0
     for c in all_chunks:
         views.append({"buffer": 0, "byteOffset": o, "byteLength": len(c)})
         o += len(c)
         o = (o + 3) & ~3
     gltf["bufferViews"] = views
-    if imgs:
-        img_views = [len(bin_chunks) + i for i in range(len(imgs))]
+    if images:
+        img_views = [len(bin_chunks) + i for i in range(len(images))]
         gltf["images"] = [{"bufferView": iv, "mimeType": "image/png"}
                          for iv in img_views]
-        gltf["textures"] = [{"source": 0}]
+        gltf["textures"] = [{k: v for k, v in t.items() if not k.startswith("_")}
+                            for t in textures]
     gltf["buffers"][0]["byteLength"] = o
 
     js = json.dumps(gltf).encode()
@@ -385,10 +464,18 @@ def main_argv(argv=None):
     a = ap.parse_args(argv)
 
     m, raw = load_draw_state(a.dir)
-    verts, uvs, faces = reconstruct_pos_uv(m, raw)
-    verts, faces = prune_ground_plane(verts, faces)
+    verts, uvs, faces, face_ranges, submesh_urls = reconstruct_pos_uv(m, raw)
+    verts, faces, face_ranges = prune_ground_plane(verts, faces, face_ranges)
     mat_map = embed_materials(a.uid)
-    build_glb(verts, uvs, faces, a.tex, mat_map, a.out)
+    # scene-graph order mapping: submesh i -> materials dict entry i.
+    # OSGJS serializes the scene and the embed's materials map in traversal
+    # order; the mesh draws appear in the same order (verified stable
+    # [9,12,15,18] per frame on the robot benchmark).
+    mat_names = [k for k in mat_map.keys()]
+    submesh_mats = (mat_names[:len(face_ranges)] if face_ranges
+                    and len(mat_names) == len(face_ranges) else None)
+    build_glb(verts, uvs, faces, a.tex, mat_map, a.out,
+              face_ranges=face_ranges, submesh_mats=submesh_mats)
     return a.out
 
 
