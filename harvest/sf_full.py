@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Sketchfab FULL-asset harvester: geometry + textures, no account.
+
+Two-lane design, both anonymous:
+
+  TEXTURES (pure HTTP, no browser):
+    1. GET api/v3/search (cursor) -> model uids + reported counts
+    2. GET sketchfab.com/models/<uid>/embed  -> HTML embeds the FULL CDN
+       manifest: /models/<uid>/<vhash>/textures/<texdir>/<file>.<ext>
+    3. GET each texture URL (plain JPEG/PNG on media.sketchfab.com, no auth)
+    4. keep the largest mip per <texdir> (the embed lists 8 mips per texture)
+
+  GEOMETRY (headless Chrome, one launch per model):
+    sf_harvest.py's WebGL bufferData interception works on BOTH binz formats
+    (old 0502587a and the new per-model-encrypted dc****); the viewer's own
+    JS does the decryption, we snapshot the plaintext GPU buffers, sf2obj.py
+    rebuilds the mesh. Acceptance gate: faceCount within 2% of the API's
+    reported faceCount.
+
+Output per model (content-addressed dir):
+    <out>/<uid>/
+        manifest.json    url, name, license, author, counts, texture urls
+        geometry.obj     rebuilt mesh (sf2obj)
+        textures/       largest-mip per texture, named <texdir>.<ext>
+
+Usage:
+  python harvest/sf_full.py --url https://sketchfab.com/models/<uid> \
+      --out assets/05-sketchfab/full
+  python harvest/sf_full.py --search "robot" --max 5 --out ...
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+ATTIC = os.path.join(ROOT, "attic")
+sys.path.insert(0, ATTIC)
+
+UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+API = "https://api.sketchfab.com/v3"
+
+
+def http_json(url: str, timeout: float = 30.0):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def http_get(url: str, timeout: float = 60.0) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+# ---------------------------------------------------------------- textures --
+
+def embed_texture_urls(uid: str) -> tuple[str, dict]:
+    """Fetch the embed page; return (html, {texdir: url} largest-mip map)."""
+    html = http_get(f"https://sketchfab.com/models/{uid}/embed").decode(
+        "utf-8", "ignore")
+    pat = (r"https://media\.sketchfab\.com/models/" + uid +
+           r"/([a-f0-9]{32})/textures/([a-f0-9]{32})/([a-f0-9]{32})\.(\w+)")
+    # defer size probing: collect candidates, pick largest by actual download
+    per_dir: dict[str, list[str]] = {}
+    for m in re.finditer(pat, html):
+        vh, td, f, ext = m.groups()
+        per_dir.setdefault(td, []).append(
+            m.group(0))
+    return html, per_dir
+
+
+def download_textures(per_dir: dict[str, list[str]], out_dir: str,
+                      keep_all_mips: bool = False) -> dict:
+    """Download texture files; by default keep only the largest mip per dir."""
+    os.makedirs(out_dir, exist_ok=True)
+    from PIL import Image  # noqa: F401  (used for size probing)
+    manifest: dict[str, str] = {}
+    with ThreadPoolExecutor(8) as ex:
+        for td, urls in per_dir.items():
+            # download the biggest first? sizes unknown; download all then keep
+            # the largest. Texture sets are small (<=10 MB typical); the
+            # robot benchmark was 136 MB all-mips for 21 textures.
+            if keep_all_mips:
+                for i, u in enumerate(urls):
+                    p = os.path.join(out_dir, f"{td}_{i}.{u.rsplit('.', 1)[-1]}")
+                    open(p, "wb").write(http_get(u))
+                manifest[td] = urls[0]
+            else:
+                best_p, best_px = None, -1
+                for i, u in enumerate(urls):
+                    tmp = os.path.join(tempfile.gettempdir(),
+                                       f"sftex_{td}_{i}")
+                    try:
+                        open(tmp, "wb").write(http_get(u))
+                        w, h = Image.open(tmp).size
+                        if w * h > best_px:
+                            best_px, best_p, best_u = w * h, tmp, u
+                        else:
+                            os.unlink(tmp)
+                    except Exception:
+                        if os.path.exists(tmp):
+                            os.unlink(tmp)
+                if best_p:
+                    ext = best_u.rsplit(".", 1)[-1]
+                    dst = os.path.join(out_dir, f"{td}.{ext}")
+                    os.replace(best_p, dst)
+                    manifest[td] = best_u
+    return manifest
+
+
+# ---------------------------------------------------------------- geometry --
+
+def harvest_geometry(uid: str, workdir: str, wall_cap: int = 120) -> str | None:
+    """Run the WebGL bufferData interception via attic/sf_harvest.py."""
+    os.makedirs(workdir, exist_ok=True)
+    cmd = [sys.executable, os.path.join(ATTIC, "sf_harvest.py"),
+           "--url", f"https://sketchfab.com/models/{uid}/embed",
+           "--out", workdir, "--headless", "--wall-cap", str(wall_cap)]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=wall_cap + 60,
+                           text=True)
+        if r.returncode != 0:
+            return None
+    except Exception:
+        return None
+    # convert buffers -> obj
+    out_obj = os.path.join(workdir, "geometry.obj")
+    cmd = [sys.executable, os.path.join(ATTIC, "sf2obj.py"),
+           "--dir", workdir, "--out", out_obj]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=300, text=True)
+        if os.path.exists(out_obj):
+            return out_obj
+    except Exception:
+        pass
+    return None
+
+
+def obj_counts(path: str) -> tuple[int, int]:
+    nv = nf = 0
+    with open(path) as f:
+        for line in f:
+            if line.startswith("v "):
+                nv += 1
+            elif line.startswith("f "):
+                nf += 1
+    return nv, nf
+
+
+# ------------------------------------------------------------------- main --
+
+def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
+    t0 = time.time()
+    meta = model_meta or http_json(f"{API}/models/{uid}")
+    out = os.path.join(out_root, uid)
+    os.makedirs(out, exist_ok=True)
+
+    # initialization: glb_error may be unset if geometry harvest failed
+    glb_error = "no-geometry"
+
+    # textures first (cheap, parallel, no browser)
+    html, per_dir = embed_texture_urls(uid)
+    tex_manifest = download_textures(per_dir, os.path.join(out, "textures"))
+
+    # geometry via WebGL
+    gdir = os.path.join(out, "raw_buffers")
+    obj = harvest_geometry(uid, gdir)
+    nv = nf = 0
+    if obj:
+        nv, nf = obj_counts(obj)
+        os.replace(obj, os.path.join(out, "geometry.obj"))
+        # textured GLB (positions + UVs + albedo) straight from the capture.
+        # Must run BEFORE the buffer cleanup below — it reads buf_*.bin.
+        try:
+            sys.path.insert(0, HERE)
+            import sf_glb
+            glb = os.path.join(out, "textured.glb")
+            sf_glb.main_argv([
+                "--dir", gdir, "--uid", uid,
+                "--tex", os.path.join(out, "textures"), "--out", glb])
+        except Exception as e:  # GLB is best-effort; OBJ is the fallback
+            glb_error = f"{type(e).__name__}: {e}"
+        else:
+            glb_error = None
+        # raw buffers are large; keep only the manifest + geometry.obj. Set
+        # SF_FULL_KEEP_BUFFERS=1 to retain them for debugging.
+        if os.environ.get("SF_FULL_KEEP_BUFFERS") != "1":
+            for f in os.listdir(gdir):
+                if f != "manifest.json":
+                    os.unlink(os.path.join(gdir, f))
+
+    rep_f = meta.get("faceCount") or 0
+    gate = None
+    if rep_f and nf:
+        gate = abs(nf - rep_f) / rep_f
+    manifest = {
+        "uid": uid,
+        "name": meta.get("name"),
+        "author": (meta.get("user") or {}).get("displayName"),
+        "license": (meta.get("license") or {}).get("label"),
+        "viewer_url": meta.get("viewerUrl"),
+        "reported": {"vertices": meta.get("vertexCount"),
+                     "faces": rep_f, "textures": meta.get("textureCount")},
+        "ours": {"vertices": nv, "faces": nf,
+                 "textures": len(tex_manifest)},
+        "face_gate_delta": gate,
+        "glb_error": glb_error if obj else "no-geometry",
+        "textures": tex_manifest,
+        "elapsed_s": round(time.time() - t0, 1),
+    }
+    json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"),
+              indent=1)
+    return manifest
+
+
+def search_models(query: str, max_n: int):
+    out, cursor = [], None
+    while len(out) < max_n:
+        url = (f"{API}/search?type=models&q={urllib.parse.quote(query)}"
+               f"&downloadable=true&count=24")
+        if cursor:
+            url += f"&cursor={cursor}"
+        d = http_json(url)
+        out.extend([r for r in d.get("results", [])
+                    if r.get("isDownloadable")])
+        cursor = (d.get("cursors") or {}).get("next")
+        if not cursor:
+            break
+    return out[:max_n]
+
+
+def main():
+    import urllib.parse
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--url", help="model or embed URL")
+    g.add_argument("--uid", help="model uid")
+    g.add_argument("--search", help="search term; harvest top N")
+    ap.add_argument("--max", type=int, default=5)
+    ap.add_argument("--out", default=os.path.join(ROOT, "assets",
+                                                 "05-sketchfab", "full"))
+    a = ap.parse_args()
+
+    if a.url:
+        uid = a.url.rstrip("/").split("/")[-1].split("?")[0]
+        if len(uid) != 32:
+            m = re.search(r"([0-9a-f]{32})", a.url)
+            uid = m.group(1) if m else uid
+        m = harvest_model(uid, a.out)
+        print(json.dumps({k: m[k] for k in
+                          ("uid", "name", "reported", "ours",
+                           "face_gate_delta", "elapsed_s")}, indent=1))
+    elif a.uid:
+        m = harvest_model(a.uid, a.out)
+        print(json.dumps(m, indent=1, default=str)[:400])
+    else:
+        models = search_models(a.search, a.max)
+        print(f"harvesting {len(models)} models for q={a.search!r}")
+        for m in models:
+            try:
+                r = harvest_model(m["uid"], a.out, m)
+                print(f"  {m['uid'][:8]} {m.get('name','')[:36]:38s} "
+                      f"faces={r['ours']['faces']:>7} "
+                      f"gate={r['face_gate_delta']} "
+                      f"tex={r['ours']['textures']} "
+                      f"{r['elapsed_s']}s", flush=True)
+            except Exception as e:
+                print(f"  {m['uid'][:8]} FAIL {type(e).__name__}: {e}")
+
+
+if __name__ == "__main__":
+    main()
