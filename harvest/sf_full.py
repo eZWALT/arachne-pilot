@@ -232,6 +232,36 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
                     os.unlink(os.path.join(gdir, f))
 
     rep_f = meta.get("faceCount") or 0
+    # face count gate: prefer the GLB (authoritative reconstruction with the
+    # per-pool dedup + UV-preferring draw logic). sf2obj's OBJ path drops
+    # strip-decoded submeshes below its 0.5 min-coverage heuristic (dragon:
+    # coverage 0.25 for real geometry), so its count under-reports.
+    nv, nf = nv or 0, nf or 0
+    glb_counts = (0, 0)
+    if not glb_error:
+        try:
+            glb_path = os.path.join(out, "textured.glb")
+            if os.path.exists(glb_path):
+                import struct as _s
+                import json as _j
+                with open(glb_path, "rb") as f:
+                    f.read(12)                    # magic, version, total
+                    js_len = _s.unpack("<I", f.read(4))[0]
+                    f.read(4)                     # chunk type 'JSON'
+                    js = f.read(js_len)
+                g = _j.loads(js)
+                faces = 0
+                verts_g = 0
+                for acc in g.get("accessors", []):
+                    if acc.get("type") == "VEC3":
+                        verts_g = max(verts_g, acc.get("count", 0))
+                    if acc.get("type") == "SCALAR":
+                        faces += acc.get("count", 0) // 3
+                glb_counts = (verts_g, faces)
+                if faces:
+                    nv, nf = verts_g, faces
+        except Exception:
+            pass
     gate = None
     if rep_f and nf:
         gate = abs(nf - rep_f) / rep_f
