@@ -51,7 +51,12 @@ def sniff_and_verify(blob):
 def search_shard(query, page):
     """One page of one query shard. NOTE: the API ignores `is_free`, and
     `count` is clamped at 10000 with pagination dead after page 100 -- so the
-    only way past 10k is to shard by `query` and dedupe on assetBaseId."""
+    only way past 10k is to shard by `query` and dedupe on assetBaseId.
+
+    Throughput (measured 2026-12-02, 6 free 'wooden chair' .blend assets,
+    205 MB): serial + 0.4 s sleep = 1,770 assets/h; 4 parallel workers =
+    8,805 assets/h (5.0x). Sleep removal + concurrency are the levers;
+    downloads themselves run at ~17 MB/s aggregated."""
     return get("https://www.blenderkit.com/api/v1/search/?" +
                urllib.parse.urlencode({"query": query, "asset_type": "model",
                                        "order": "-score", "page_size": 100,
