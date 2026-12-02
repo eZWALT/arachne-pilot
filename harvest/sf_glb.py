@@ -321,8 +321,16 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
     # materials/images/textures per unique material
     materials, images, textures = [], [], []
     png_index = {}   # png bytes -> image source index (dedupe)
+    # (kind, png bytes) -> texture index; kind in {base, normal, mr}
+    tex_index = {}
 
-    def load_albedo_png(tex_uid):
+    def load_channel_png(tex_uid, kind):
+        """Load a material channel as PNG bytes, converted for glTF.
+
+        base   -> RGB as-is (sRGB)
+        normal -> RGB as-is (linear; glTF sampler marks non-color)
+        mr     -> pack RoughnessPBR (G) + MetalnessPBR (B) per glTF spec
+        """
         if not tex_uid:
             return None
         cands = [f for f in os.listdir(tex_dir)
@@ -330,27 +338,105 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
         if not cands:
             return None
         path = os.path.join(tex_dir, sorted(cands)[0])
-        img = Image.open(path).convert("RGB")
+        img = Image.open(path)
+        if kind == "mr":
+            import numpy as np
+            r = np.asarray(img.convert("RGB"), dtype=np.uint8)
+            packed = np.zeros_like(r)
+            packed[:, :, 1] = r[:, :, 0]   # roughness -> G
+            packed[:, :, 2] = r[:, :, 0]   # metalness -> B (approx: same source? no)
+            # channels come from two DIFFERENT textures; caller merges below
+            return img
+        return img
+
+    def png_bytes(img_or_none, kind="base"):
+        import io
+        if img_or_none is None:
+            return None
         buf = io.BytesIO()
-        img.save(buf, format="PNG")
+        if kind == "normal":
+            img_or_none.save(buf, format="PNG")
+        else:
+            img_or_none.convert("RGB").save(buf, format="PNG")
         return buf.getvalue()
 
-    def material_for(mname):
-        tex_uid = (mat_map.get(mname) or {}).get("AlbedoPBR")
-        png = load_albedo_png(tex_uid)
+    def texture_index(kind, png):
+        """Return glTF texture index for (kind, png-bytes), deduped."""
         if png is None:
-            return {"pbrMetallicRoughness": {
-                "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+            return None
+        key = (kind, png)
+        if key in tex_index:
+            return tex_index[key]
         if png not in png_index:
             png_index[png] = len(images)
             images.append(png)
         src_i = png_index[png]
-        if src_i not in [t.get("_src") for t in textures]:
-            textures.append({"source": src_i, "_src": src_i})
-        tex_i = [t.get("_src") for t in textures].index(src_i)
-        return {"pbrMetallicRoughness": {
-            "baseColorTexture": {"index": tex_i},
-            "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+        entry = {"source": src_i, "_src": src_i}
+        if kind in ("normal", "mr"):
+            entry["sampler"] = 0
+        textures.append(entry)
+        idx = len(textures) - 1
+        tex_index[key] = idx
+        return idx
+
+    def load_file_png(tex_uid):
+        if not tex_uid:
+            return None
+        cands = [f for f in os.listdir(tex_dir)
+                 if f.startswith(tex_uid)]
+        if not cands:
+            return None
+        path = os.path.join(tex_dir, sorted(cands)[0])
+        return Image.open(path)
+
+    def material_for(mname):
+        ch = mat_map.get(mname) or {}
+        base = png_bytes(load_file_png(ch.get("AlbedoPBR")))
+        normal = png_bytes(load_file_png(ch.get("NormalMap")), "normal")
+        # glTF metallicRoughness: G=roughness, B=metallic (two separate
+        # Sketchfab channels merged into one packed texture)
+        mr = None
+        rough_img = load_file_png(ch.get("RoughnessPBR"))
+        metal_img = load_file_png(ch.get("MetalnessPBR"))
+        if rough_img or metal_img:
+            import numpy as np
+            ref = rough_img or metal_img
+            w, h = ref.size
+            packed = np.zeros((h, w, 3), dtype=np.uint8)
+            if rough_img:
+                packed[:, :, 1] = np.asarray(
+                    rough_img.convert("L").resize((w, h)), dtype=np.uint8)
+            else:
+                packed[:, :, 1] = 220   # ~0.86 default roughness
+            if metal_img:
+                packed[:, :, 2] = np.asarray(
+                    metal_img.convert("L").resize((w, h)), dtype=np.uint8)
+            img = Image.fromarray(packed, "RGB")
+            import io as _io
+            buf = _io.BytesIO()
+            img.save(buf, format="PNG")
+            mr = buf.getvalue()
+
+        pbr = {}
+        bi = texture_index("base", base)
+        if bi is not None:
+            pbr["baseColorTexture"] = {"index": bi}
+        mi = texture_index("mr", mr)
+        if mi is not None:
+            pbr["metallicRoughnessTexture"] = {"index": mi}
+        pbr.setdefault("metallicFactor", 0.1)
+        pbr.setdefault("roughnessFactor", 0.7)
+        mat = {"pbrMetallicRoughness": pbr}
+        ni = texture_index("normal", normal)
+        if ni is not None:
+            mat["normalTexture"] = {"index": ni}
+        # AO maps to the occlusionTexture (KHR extension slot in core)
+        ao = png_bytes(load_file_png(ch.get("AOPBR")))
+        if ao is not None:
+            oi = texture_index("ao", ao)
+            if oi is not None:
+                mat["occlusionTexture"] = {"index": oi}
+        return mat
 
     primitives = []
     if submesh_mats and face_ranges:
@@ -404,14 +490,20 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
         "bufferViews": [],
         "buffers": [{"byteLength": 0}],
     }
-    # bufferViews aligned to 4 — pos/uv/idx + image chunks
+    # bufferViews aligned to 4 — pos/uv/idx + image chunks. Each chunk is
+    # padded to a 4-byte boundary IN THE PAYLOAD so offsets match the join
+    # (previously the running offset assumed padding the join never wrote,
+    # overshooting the buffer by up to 12 bytes — trimesh assertion).
     views = []
     all_chunks = list(bin_chunks) + list(images)
     o = 0
+    padded = []
     for c in all_chunks:
         views.append({"buffer": 0, "byteOffset": o, "byteLength": len(c)})
-        o += len(c)
-        o = (o + 3) & ~3
+        pad = (4 - len(c) % 4) % 4
+        padded.append(c + b"\x00" * pad)
+        o += len(c) + pad
+    payload = b"".join(padded)
     gltf["bufferViews"] = views
     if images:
         img_views = [len(bin_chunks) + i for i in range(len(images))]
@@ -419,19 +511,15 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
                          for iv in img_views]
         gltf["textures"] = [{k: v for k, v in t.items() if not k.startswith("_")}
                             for t in textures]
+        # sampler 0: linear filtering, no mip gen needed for verification
+        # renders; non-color textures (normal/MR/AO) reference this sampler
+        # implicitly via texture_index() marking "sampler": 0.
+        gltf["samplers"] = [{"magFilter": 9729, "minFilter": 9729,
+                             "wrapS": 10497, "wrapT": 10497}]
     gltf["buffers"][0]["byteLength"] = o
-
     js = json.dumps(gltf).encode()
     js = js + b" " * ((4 - len(js) % 4) % 4)
-    bin_total = o
-    # BIN chunk length must be padded to 4 as declared; write padded payload
-    payload = b"".join(all_chunks)
-    pad = (4 - len(payload) % 4) % 4
-    payload += b"\x00" * pad
     bin_total = len(payload)
-    gltf["buffers"][0]["byteLength"] = bin_total
-    js = json.dumps(gltf).encode()
-    js = js + b" " * ((4 - len(js) % 4) % 4)
     total = 12 + 8 + len(js) + 8 + bin_total
     with open(out_path, "wb") as f:
         f.write(b"glTF")
@@ -466,6 +554,9 @@ def main_argv(argv=None):
     m, raw = load_draw_state(a.dir)
     verts, uvs, faces, face_ranges, submesh_urls = reconstruct_pos_uv(m, raw)
     verts, faces, face_ranges = prune_ground_plane(verts, faces, face_ranges)
+    # empty ranges (submeshes fully deduped away, e.g. hitbox quads) must
+    # not participate in the material-count alignment below
+    face_ranges = [(s, e) for (s, e) in face_ranges if e > s]
     mat_map = embed_materials(a.uid)
     # scene-graph order mapping: submesh i -> materials dict entry i.
     # OSGJS serializes the scene and the embed's materials map in traversal
