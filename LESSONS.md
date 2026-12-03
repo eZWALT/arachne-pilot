@@ -901,6 +901,40 @@ per model plus a possible re-harvest. Fab, by contrast, is a **direct file
 download** — no reconstruction, byte-exact, 29 GB/h. So Sketchfab is the biggest
 prize and simultaneously the lowest yield-per-engineer-hour in the set.
 
+### §5 addendum 3 — **per-session GLSL obfuscation: parse the shader, don't hardcode** (3 Dec)
+
+The "lacking vertices" renders were NOT missing triangles — the face count was
+exactly 46,261/46,261 — but a **flattened decode**. Compounding causes found:
+
+1. **Sketchfab randomizes the dequantization constant in the vertex shader per
+   page session.** The OSGJS PBR shader decodes positions as
+   `localVertex = localVertex * uQVS *|/ vec3(C1,C2,C3).swz + uQVT` where
+   `(C1,C2,C3)` and the operator/swizzle differ EVERY session (robot:
+   `*vec3(5.48,1.24,3.11).zxy` vs `/vec3(1.29,0.93,0.21).yzx` 4 h later).
+   A hardcoded constant reconstructs a paper-thin mesh on every new session.
+   **Fix:** hook `WebGLRenderingContext.shaderSource`, keep every vertex-shader
+   source in `s.shaderSrc` + `s.shaders[]`, drain them into
+   `manifest.json["shaders"]`, and parse the constant at decode time
+   (`sf_glb.parse_glsl_dequant_const`). All program variants in one session
+   reduce to the SAME effective constant after swizzle.
+2. **Float-x4 positions go through the same shader decode as u16x4** — but are
+   NOT normalized to [0,1]. `Vertex.xyz + Vertex.w` (raw floats), then
+   `* uQVS / const + uQVT` ("Wrath of the Dragon" gid14: xyz≈0.36,
+   qvs≈(55,100,189) — object scale, no /65535).
+3. **uBones[3j+c].w translations duplicate uModelMatrix placement.** The live
+   shader does skin(local)→mdl; offline, skinning with `.w` + mdl
+   **double-places** parts (robot y collapsed to a 6 % sliver). Bone rotations
+   are 1/51.68-scale (pre-mdl local space). Default `SF_SKIN=off`: trust
+   `uModelMatrix` alone. Rigid mdl assembly reproduces the viewer pose.
+4. Render gate gotcha: **`dark_frac<200` on light-grey bg cannot validate
+   bright/tan textured renders** (they read ~0 ink). Use neutral clay renders
+   (`keep_mats=0`) for geometry audits, textured renders for material audits.
+
+Robot after fix: 46,261/46,261 faces, full 3D pose; VLM (Gemini-4) audit:
+"all major geometry parts present". Dragon diorama: 55,218/55,271 (99.9 %)
+with castle/towers/terrain placed (multi-part via mdl). Committed as
+`robot_sessionparse_*` and `dragon_sessionparse_*` proof sheets.
+
 ---
 
 ## 6. Verification: counts lie, connectivity does not
