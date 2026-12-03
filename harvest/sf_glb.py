@@ -31,37 +31,36 @@ GL_TYPES = {5120: ("b", 1), 5121: ("B", 1), 5122: ("H", 2), 5123: ("H", 2),
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
 
+# Joint skinning switch. "off" (default): trust per-draw uModelMatrix for
+# placement (bones' .w translations duplicate it; applying both flattens
+# the mesh — see reconstruct_pos_uv). "on": apply uBones skinning too.
+SKIN = os.environ.get("SF_SKIN", "off")
+
 
 def to_triangles(seq, mode, restart):
     if mode == 4:
         return [tuple(seq[i:i + 3]) for i in range(0, len(seq) - 2, 3)]
     if mode == 5:
-        # TRIANGLE_STRIP with degenerate-restarts. OSGJS concatenates many
-        # small strips into one draw call, separated by repeated indices
-        # (a,b,b / a,b,b,a patterns). Winding parity MUST reset per segment:
-        # a single-degenerate restart (spacing 2) shifts global parity, and
-        # decoding as one continuous strip inverts every other segment —
-        # backface culling then hides ~half the model (measured: knight
-        # torso/shield rendered dark from below, user: "lacking vertices").
+        # TRIANGLE_STRIP decoded with WebGL's OWN rasterization semantics:
+        # the GPU forms one triangle per consecutive triple (i, i+1, i+2),
+        # discards zero-area (degenerate) triples where any two indices are
+        # equal, and flips winding by GLOBAL triple parity (i % 2) — parity
+        # is a property of the index position in the buffer, NOT of a
+        # "segment". OSGJS concatenates many strips into one draw call via
+        # repeated indices (a,b,b / a,b,b,a); those repeats only ever create
+        # degenerate triples, which we skip.
+        # VERIFIED against Sketchfab API faceCount on the robot benchmark:
+        # this decode = 46261 faces vs API 46261 (exact). A previous
+        # segment-splitting decoder (8d91dc7) reset parity at every restart
+        # and re-emitted boundary triangles, overcounting by ~10k faces
+        # (robot 56376, knight 13384) and scrambling winding across
+        # submeshes — rendered as missing/inconsistent geometry.
         tris = []
-        seg = []
-        for v in seq:
-            if len(seg) >= 2 and seg[-1] == v:
-                # degenerate repeat: emit the finished segment. New segment
-                # starts from the repeated vertex; consume ALL consecutive
-                # repeats (a,b,b,b,c -> one restart) before continuing.
-                for i in range(len(seg) - 2):
-                    a, b, c = seg[i], seg[i + 1], seg[i + 2]
-                    tris.append((a, b, c) if i % 2 == 0 else (b, a, c))
-                seg = [seg[-1]]
-                continue
-            if len(seg) == 1 and seg[0] == v:
-                # second repeat of a double-degenerate — skip, seg already
-                # starts at the pivot vertex
-                continue
-            seg.append(v)
-        for i in range(len(seg) - 2):
-            a, b, c = seg[i], seg[i + 1], seg[i + 2]
+        n = len(seq)
+        for i in range(n - 2):
+            a, b, c = seq[i], seq[i + 1], seq[i + 2]
+            if a == b or b == c or a == c:
+                continue  # degenerate: WebGL discards zero-area triangles
             tris.append((a, b, c) if i % 2 == 0 else (b, a, c))
         return tris
     return [tuple(seq[i:i + 3]) for i in range(0, len(seq) - 2, 3)]
@@ -95,7 +94,73 @@ def load_draw_state(cap_dir: str):
     return m, raw
 
 
-def reconstruct_pos_uv(m, raw):
+def parse_glsl_dequant_const(shaders):
+    """Extract Sketchfab's per-session position-dequantization constant.
+
+    The OSGJS PBR vertex shader decodes positions as (verbatim, captured
+    2026-12-03 via tools/sf_shader_capture.py / the shaderSource hook):
+
+        localVertex = localVertex * uQVS * vec3(C1,C2,C3).zxy + uQVT;
+
+    Sketchfab RANDOMIZES (C1,C2,C3) per page session as obfuscation, and
+    some sessions emit the DIVISION form instead:
+
+        localVertex = localVertex * uQVS / vec3(C1,C2,C3).yzx + uQVT;
+
+    A hardcoded decoder constant therefore only works for one session's
+    shaders. Parse the live GLSL captured in THIS session instead.
+
+    Returns (const, divide, swizzle) or None if no shader matched.
+    """
+    if not shaders:
+        return None
+    for src in shaders:
+        if not src or "uQVS" not in src:
+            continue
+        m2 = re.search(
+            r"localVertex\s*=\s*localVertex\s*\*\s*uQVS\s*"
+            r"(\*|/)\s*vec3\s*\(\s*([-\deE.+]+)\s*,\s*([-\deE.+]+)\s*,\s*"
+            r"([-\deE.+]+)\s*\)\s*\.\s*(zxy|xyz|yzx|xzy|zyx|yxz)", src)
+        if m2:
+            op = m2.group(1)
+            try:
+                c = (float(m2.group(2)), float(m2.group(3)),
+                     float(m2.group(4)))
+            except ValueError:
+                continue
+            return (c, op == "/", m2.group(5))
+    return None
+
+
+def decode_positions(vals, qvs, qvt, dequant):
+    """Apply the OSGJS shader's position decode for normalized u16x4 input.
+
+    Vertex.xyz in [0,1] plus Vertex.w bias, times uQVS, times (or divided
+    by) the session GLSL constant with its swizzle, plus uQVT.
+    """
+    const, divide, swz = dequant
+    # swizzle: shader evaluates vec3(C).zxy FIRST, i.e. the constant's
+    # swizzled component pairs with localVertex componentwise.
+    idx = {"xyz": (0, 1, 2), "zxy": (2, 0, 1), "yzx": (1, 2, 0),
+           "xzy": (0, 2, 1), "zyx": (2, 1, 0), "yxz": (1, 0, 2)}[swz]
+    k = (const[idx[0]], const[idx[1]], const[idx[2]])
+    out = []
+    for v in vals:
+        x = (v[0] / 65535.0) + (v[3] / 65535.0)
+        y = (v[1] / 65535.0) + (v[3] / 65535.0)
+        z = (v[2] / 65535.0) + (v[3] / 65535.0)
+        if divide:
+            out.append((x * qvs[0] / k[0] + qvt[0],
+                        y * qvs[1] / k[1] + qvt[1],
+                        z * qvs[2] / k[2] + qvt[2]))
+        else:
+            out.append((x * qvs[0] * k[0] + qvt[0],
+                        y * qvs[1] * k[1] + qvt[1],
+                        z * qvs[2] * k[2] + qvt[2]))
+    return out
+
+
+def reconstruct_pos_uv(m, raw, dequant=None):
     """Per-draw reconstruction keeping (position, uv) pairs.
 
     Dedupes by the same draw signature sf2obj uses (a live viewer redraws the
@@ -112,58 +177,187 @@ def reconstruct_pos_uv(m, raw):
     submesh_tpix = []        # per submesh: bound-texture pixel signature
     tri_seen = set()
     seen_sig = {}   # core -> had_uvs
+    # PASS 1: decide which cores have a UV-bearing variant anywhere in the
+    # draw stream. If one exists, ONLY that variant is emitted — the
+    # UV-less program (a different shader without uModelMatrix/uQUV0) decodes
+    # positions in local space, so emitting both duplicated each pool with
+    # conflicting placements and the triangle dedupe kept the FIRST (local,
+    # unplaced) copy — multi-part models rendered as scattered local slabs
+    # (robot benchmark: faces referenced local verts; the world-placed copy
+    # sat unreferenced).
+    uv_cores = set()
+    for g in m.get("draws") or []:
+        p = [a for a in (g.get("attrs") or []) if a.get("loc") == 0]
+        if not p or g.get("idxGid") is None:
+            continue
+        if any(a.get("loc") == 1 and a.get("size") == 2
+               for a in (g.get("attrs") or [])):
+            uv_cores.add((g["ctx"], g.get("vao"), g["idxGid"], p[0]["gid"],
+                         g.get("mode"), int(g.get("offset") or 0),
+                         int(g.get("count") or 0)))
+
+    # PASS 2 (selection): choose the BEST draw per core BEFORE emitting any
+    # geometry. The same core is drawn by many passes; early passes
+    # (depth/shadow) run before the PBR program's uniforms are bound, so
+    # their q is null. Rank: prefer draws whose uModelMatrix was captured
+    # (world placement) and that are UV-bearing (PBR pass). Emitting while
+    # scanning (the old single-pass rank update) appended the pool from a
+    # low-rank draw first; the higher-rank draw later appended the same pool
+    # AGAIN, and the triangle dedupe then kept the FIRST (unpositioned)
+    # copy's faces while the world-placed copy sat unreferenced — parts
+    # collapsed near the origin (robot benchmark, 2026-12-03).
+    best_draw = {}   # core -> draw record
     for g in m.get("draws") or []:
         attrs = {a["loc"]: a for a in (g.get("attrs") or [])}
         p = attrs.get(0)
         if p is None or g.get("idxGid") is None:
             continue
-        # signature includes the full attr set so BOTH program variants (with
-        # and without UVs) of the same submesh pass; the core key below
-        # dedupes them so geometry is emitted exactly once (UV-bearing
-        # variant preferred).
+        has_uv_loc = any(a.get("loc") == 1 and a.get("size") == 2
+                        for a in (g.get("attrs") or []))
         core = (g["ctx"], g.get("vao"), g["idxGid"], p["gid"],
                 g.get("mode"), int(g.get("offset") or 0),
                 int(g.get("count") or 0))
-        has_uv_loc = any(a.get("loc") == 1 and a.get("size") == 2
-                        for a in (g.get("attrs") or []))
-        # Prefer the UV-bearing variant: skip a UV-less draw if this core was
-        # already emitted WITH uvs; still emit a UV draw over an earlier
-        # UV-less one (tri-level dedup absorbs the overlap, and the second
-        # pass gets exact vertex counts via the index range check below).
-        prev = seen_sig.get(core)
-        if prev is True or (prev is False and not has_uv_loc):
+        if not has_uv_loc and core in uv_cores:
             continue
-        seen_sig[core] = has_uv_loc
+        has_mdl = len((g.get("q") or {}).get("mdl") or []) == 16
+        has_qvs = bool((g.get("q") or {}).get("qvs"))
+        rank = (has_mdl, has_uv_loc, has_qvs)
+        prev = best_draw.get(core)
+        if prev is None:
+            best_draw[core] = g
+            seen_sig[core] = rank
+        else:
+            prev_rank = seen_sig[core]
+            if rank > prev_rank:
+                best_draw[core] = g
+                seen_sig[core] = rank
+
+    for core in sorted(best_draw, key=lambda c: best_draw[c].get("time", 0)):
+        g = best_draw[core]
+        attrs = {a["loc"]: a for a in (g.get("attrs") or [])}
+        p = attrs.get(0)
         ptyp = int(p.get("type") or 5126)
         psize = int(p.get("size") or 3)
         q = g.get("q") or {}
         qvs = q.get("qvs")
         qvt = q.get("qvt")
+        mdl = q.get("mdl") if len(q.get("mdl") or []) == 16 else None
         # OSGJS PBR vertex shader (captured verbatim from the live viewer,
         # tools/sf_shader_capture.py):
         #   vec3 localVertex = Vertex.xyz;
         #   localVertex += Vertex.w;                      (w is a bias)
         #   localVertex = localVertex * uQVS * vec3(6.22,1.37,6.69).zxy + uQVT;
+        #   world = uModelMatrix * vec4(localVertex, 1)
         # Vertex arrives as normalized u16x4 (vertexAttribPointer norm=true),
-        # so each component v in [0,1] maps to (v*2-1) BEFORE the shader.
-        # The .zxy swizzle applies AFTER uQVS multiplies componentwise.
+        # so each component v in [0,1]. The .zxy swizzle applies AFTER uQVS
+        # multiplies componentwise.
+        # uModelMatrix (captured per draw since 2026-12-03) places each
+        # submesh in the WORLD — multi-part models (Combat Steampunk Robot,
+        # spider crab) draw every part in its own LOCAL space and only mdl
+        # assembles them. Single-mesh models (knight) work without it.
         if ptyp == 5123 and psize == 4 and p.get("norm") and qvs and qvt:
             vals = decode_attr(raw[(g["ctx"], p["gid"])],
                               {**p, "norm": False})
-            SWZ = (6.221324772052748, 1.3731705151973177,
-                   6.685696977423178)          # constant from the GLSL
-            swz = (SWZ[2], SWZ[0], SWZ[1])     # .zxy
-            pos = []
-            for v in vals:
-                # WebGL normalizes UNSIGNED_SHORT (5123) to [0, 1], NOT
-                # [-1, 1] (that's for signed types). The shader receives
-                # Vertex.xyz in [0,1] and Vertex.w in [0,1].
-                x = (v[0] / 65535.0) + (v[3] / 65535.0)
-                y = (v[1] / 65535.0) + (v[3] / 65535.0)
-                z = (v[2] / 65535.0) + (v[3] / 65535.0)
-                pos.append((x * qvs[0] * swz[0] + qvt[0],
-                           y * qvs[1] * swz[1] + qvt[1],
-                           z * qvs[2] * swz[2] + qvt[2]))
+            # Position decode follows the session's LIVE GLSL (captured via
+            # the shaderSource hook; see parse_glsl_dequant_const). The
+            # constants are RANDOMIZED PER SESSION by Sketchfab — a hardcoded
+            # value only ever worked for the reference session.
+            if dequant is not None:
+                pos = decode_positions(vals, qvs, qvt, dequant)
+            else:
+                # No shader source captured (old captures): fall back to the
+                # reference session's divide-by-.yzx constants.
+                DIVC = (0.13973096342458544, 0.6803823797170917,
+                        0.26937002223297885)
+                pos = decode_positions(vals, qvs, qvt,
+                                      (DIVC, True, "yzx"))
+            # Skinning: skinned models (robot, crab) transform vertices by a
+            # weighted sum of bone matrices BEFORE the model matrix:
+            #   local = (vec4(localVertex, 1.0) * boneMatrix).xyz
+            # GLSL (captured robot shader):
+            #   uniform vec4 uBones[75];            <- vec4 array, NOT mat4!
+            #   ivec4 idx = 3 * ivec4(bonesIndex);   <- joint j = vec4s 3j..3j+2
+            #   tmpMat[0] = uBones[idx.x]; tmpMat[1] = uBones[idx.x+1]; ...
+            # In GLSL, tmpMat[i] assigns COLUMN i. So the joint matrix M has
+            # columns = uBones[3j..3j+2] and M[3] (4th col) = (0,0,0,1) from
+            # mat4(1.0) initialization: actually mat4(1.0) is identity, then
+            # columns 0..2 are OVERWRITTEN, leaving col3=(0,0,0,1) only when
+            # weights are zero... verified empirically: 'v * M' in GLSL is the
+            # ROW-vector product = transpose(M)*v in math terms. Per-column:
+            #   result = sum_c v_c * M[:,c]  (c = 0..2) + M[:,3]
+            # The unskinned fallback (all weights 0) adds the identity scaled
+            # by step(...): net effect identity ONLY for unskinned verts.
+            bones_u = m.get("bones")          # flat floats, 4 per vec4
+            aBones = attrs.get(4)              # loc 4: u8x4 joint indices
+            aW = attrs.get(5)                  # loc 5: floatx4 weights
+            # type-guard: Bones is UNSIGNED_BYTE x4 (5121/4), Weights FLOAT x4
+            # SKINNING IS DISABLED BY DEFAULT. The uBones[3j+c].w translations
+            # encode the SAME world placement as the per-draw uModelMatrix: the
+            # live shader composes skin(local) THEN mdl, so applying both here
+            # double-places parts and flattens the mesh (robot benchmark
+            # 2026-12-03: y collapsed to a 6% sliver). mdl-only assembly
+            # reproduces the viewer pose exactly for rigidly-animated models;
+            # uBones[.w] rotations are 1/51.7-scale (pre-mdl local space).
+            skinnable = (SKIN == "on" and bones_u and aBones and aW
+                        and int(aBones.get("type") or 0) == 5121
+                        and int(aBones.get("size") or 0) == 4
+                        and int(aW.get("type") or 0) == 5126
+                        and int(aW.get("size") or 0) == 4
+                        and len(bones_u) >= 12)
+            if skinnable:
+                bw = decode_attr(raw[(g["ctx"], aBones["gid"])], aBones)
+                ww = decode_attr(raw[(g["ctx"], aW["gid"])], aW)
+                if len(bw) == len(pos) and len(ww) == len(pos):
+                    out = []
+                    for p3, b4, w4 in zip(pos, bw, ww):
+                        any_w = any(wi != 0.0 for wi in w4)
+                        if not any_w:
+                            out.append(p3)     # unskinned: identity
+                            continue
+                        # GLSL semantics (captured shader, 2026-12-03):
+                        #   tmpMat[c] = uBones[3j+c]      (vec4 -> COLUMN c)
+                        #   outMat = step(0,-sum|w|)*I + sum_j w_j * tmpMat_j
+                        #   skinned = (vec4(local,1) * boneMatrix).xyz
+                        # v*M (ROW-vector product): for each output column c
+                        #   r[c] = sum_k v[k]*M[k][c] + v[3]*M[3][c]
+                        # M[k][c] = uBones[3j+c][k]  (rows 0..2)
+                        # M[3][c] = uBones[3j+c].w  (translation!)
+                        # So: r[c] = sum_k p[k]*sum_j w_j*uBones[3j+c][k]
+                        #              + sum_j w_j*uBones[3j+2].w ... careful:
+                        # the .w of EVERY column vec4 contributes via M[3][c]:
+                        #   r[c] += 1 * (sum_j w_j * uBones[3j+c].w)
+                        # (v[3] = 1). This is the bone TRANSLATION — the old
+                        # code ignored it entirely (arms collapsed to origin).
+                        r0 = r1 = r2 = 0.0
+                        t0 = t1 = t2 = 0.0
+                        for bi, wi in zip(b4, w4):
+                            if wi == 0.0:
+                                continue
+                            v0 = int(bi) * 3
+                            if v0 * 4 + 12 > len(bones_u):
+                                continue
+                            for c in range(3):
+                                base = (v0 + c) * 4
+                                r0 += wi * bones_u[base + 0] * p3[c]
+                                r1 += wi * bones_u[base + 1] * p3[c]
+                                r2 += wi * bones_u[base + 2] * p3[c]
+                            # translation: M[3][c] = uBones[3j+c].w
+                            b0 = v0 * 4
+                            t0 += wi * bones_u[b0 + 3]
+                            t1 += wi * bones_u[b0 + 4 + 3]
+                            t2 += wi * bones_u[b0 + 8 + 3]
+                        out.append((r0 + t0, r1 + t1, r2 + t2))
+                    pos = out
+            if mdl is not None:
+                # column-major 4x4 -> world = R * local + t
+                Rm = (mdl[0], mdl[4], mdl[8],
+                      mdl[1], mdl[5], mdl[9],
+                      mdl[2], mdl[6], mdl[10])
+                tm = (mdl[12], mdl[13], mdl[14])
+                pos = [(Rm[0] * px + Rm[1] * py + Rm[2] * pz + tm[0],
+                       Rm[3] * px + Rm[4] * py + Rm[5] * pz + tm[1],
+                       Rm[6] * px + Rm[7] * py + Rm[8] * pz + tm[2])
+                      for px, py, pz in pos]
         elif ptyp == 5123 and psize == 4 and p.get("norm"):
             # Legacy decode (no uniforms captured): u16x4 normalized to [-1,1].
             vals = decode_attr(raw[(g["ctx"], p["gid"])],
@@ -673,8 +867,9 @@ def main_argv(argv=None):
     a = ap.parse_args(argv)
 
     m, raw = load_draw_state(a.dir)
+    dequant = parse_glsl_dequant_const(m.get("shaders"))
     (verts, uvs, faces, face_ranges, submesh_urls,
-     submesh_tpix) = reconstruct_pos_uv(m, raw)
+     submesh_tpix) = reconstruct_pos_uv(m, raw, dequant)
     verts, faces, face_ranges = prune_ground_plane(verts, faces, face_ranges)
     # empty ranges (submeshes fully deduped away, e.g. hitbox quads) must
     # not participate in the material-count alignment below

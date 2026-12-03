@@ -59,7 +59,7 @@ HOOK = r"""
           if (info) attrs.push({loc: this.getAttribLocation(prog, info.name),
                                 name: info.name, type: info.type});
         }
-        if (attrs.length >= 4) {
+        if (attrs.length >= 3) {
           const vs = (psh.get(prog) || []).map(s => srcs.get(s) || "")
                        .find(s => s.includes("gl_Position")) || "";
           window.__SH.push({attrs, vs});

@@ -74,6 +74,9 @@ HOOK = r"""
            vaoElt: new WeakMap(), defaultElt: null,
            gidOf: new WeakMap(), nextGid: 0, bytes: {}, target: {}, name: {}};
       CTX.set(ctx, s);
+      // strong ref to the GL context: sf_sync_capture re-reads uBones
+      // uniforms at frame time (G.bones caches only the first-ever values)
+      s.ctx = ctx;
       G.ctxs++;
       s.cid = G.states.length;
       G.states.push(s);
@@ -155,19 +158,45 @@ HOOK = r"""
       try { const s = stateOf(this); s.curProg = prog || null; } catch (e) {}
       return up.apply(this, arguments);
     };
+    // Shader source capture: Sketchfab randomizes the GLSL obfuscation
+    // constant ("localVertex * uQVS * vec3(...).zxy") per page session —
+    // a hardcoded decoder constant only works for one session. Record every
+    // vertex-shader source at upload; the drain side parses the constant.
+    const ss = proto.shaderSource;
+    if (ss) proto.shaderSource = function (sh, src) {
+      try {
+        const s = stateOf(this);
+        s.shaderSrc = s.shaderSrc || new WeakMap();
+        s.shaders = s.shaders || [];
+        if (sh && typeof src === 'string' && s.shaderSrc.get(sh) === undefined) {
+          s.shaderSrc.set(sh, src);
+          s.shaders.push(sh);
+        }
+      } catch (e) {}
+      return ss.apply(this, arguments);
+    };
     // getUniform needs the program object; the WebGL context keeps no API for
     // "current program object", so we remember it per state and hand it to
     // getUniform directly (prog_get).
-    const uniCache = new WeakMap();  // prog -> {qvs:loc, qvt:loc, quv0:loc}
+    const uniCache = new WeakMap();  // prog -> {qvs:loc, ...}
     const uniOf = (ctx, prog) => {
       if (!prog) return null;
       let c = uniCache.get(prog);
       if (c === undefined) {
+        // bone-matrix array uBones[0..N): one location per element
+        const boneLocs = [];
+        for (let i = 0; i < 96; i++) {
+          const l = ctx.getUniformLocation(prog, 'uBones[' + i + ']');
+          if (l === null) break;
+          boneLocs.push(l);
+        }
         c = {
           qvs: ctx.getUniformLocation(prog, 'uQVS'),
           qvt: ctx.getUniformLocation(prog, 'uQVT'),
           quv0: ctx.getUniformLocation(prog, 'uQUV0'),
           mdl: ctx.getUniformLocation(prog, 'uModelMatrix'),
+          nmdl: ctx.getUniformLocation(prog, 'uModelMatrixNoGlobal'),
+          boneLocs: boneLocs,
         };
         uniCache.set(prog, c);
       }
@@ -392,7 +421,28 @@ HOOK = r"""
               qvs: c.qvs ? Array.from(ctx.getUniform(prog_get(ctx, s), c.qvs) || []) : null,
               qvt: c.qvt ? Array.from(ctx.getUniform(prog_get(ctx, s), c.qvt) || []) : null,
               quv0: c.quv0 ? Array.from(ctx.getUniform(prog_get(ctx, s), c.quv0) || []) : null,
+              mdl: c.mdl ? Array.from(ctx.getUniform(prog_get(ctx, s), c.mdl) || []) : null,
+              nmdl: c.nmdl ? Array.from(ctx.getUniform(prog_get(ctx, s), c.nmdl) || []) : null,
             };
+            // Skinned models (PBR_Opaque with skinning()): uBones[i] is an
+            // array of mat4 — capture ONCE per session. Per-element
+            // getUniformLocation/getUniform (75 mat4 = 1200 floats).
+            if (c.boneLocs && c.boneLocs.length && !G.bones) {
+              // remember THIS program+context: it is the skinned PBR program
+              // whose uBones the animation system updates every frame.
+              // sf_sync_capture re-reads uBones at rAF time for a
+              // frame-synced snapshot (G.bones here is bind-pose-era).
+              s.skinCtx = ctx; s.skinProg = s.curProg; s.skinBoneLocs = c.boneLocs;
+              try {
+                const all = [];
+                for (const l of c.boneLocs) {
+                  const bv = ctx.getUniform(prog_get(ctx, s), l);
+                  if (!bv) break;
+                  for (let i = 0; i < bv.length; i++) all.push(bv[i]);
+                }
+                if (all.length) G.bones = all;
+              } catch (e) {}
+            }
           }
         } catch (e) {}
         G.draws.push(Object.assign({
@@ -605,6 +655,30 @@ DRAIN_DRAWS = r"""(() => {
   return JSON.stringify((g.draws || []).slice(-4000));
 })()"""
 
+DRAIN_BONES = r"""(() => {
+  const g = window.__GEO; if (!g || !g.bones) return 'null';
+  return JSON.stringify(g.bones);
+})()"""
+
+DRAIN_SHADERS = r"""(() => {
+  const g = window.__GEO; if (!g || !g.states) return '[]';
+  const out = [];
+  for (const s of g.states) {
+    if (!s.shaderSrc) continue;
+    const seen = new Set();
+    // WeakMap has no iterator: fish sources out via getProgramInfoSource is
+    // per-PROGRAM, but shader->program links are not exposed. Instead the
+    // drain side gets ALL vertex shader sources per context; the decoder
+    // matches by constant-pattern (the obfuscation line is unique).
+    // We keep every source seen; duplicate suppression by string identity.
+    for (const sh of s.shaders || []) {
+      const src = s.shaderSrc.get(sh);
+      if (src && !seen.has(src)) { seen.add(src); out.push(src); }
+    }
+  }
+  return JSON.stringify(out);
+})()"""
+
 
 def to_embed(url: str) -> str:
     """Sketchfab now renders the viewer inside an iframe on `/3d-models/...`
@@ -772,6 +846,11 @@ def harvest(url, out, headless, max_wait, w, h):
                 draws_seen = json.loads(ws.eval(DRAIN_DRAWS) or "[]")
             except Exception:
                 draws_seen = []
+        # bone matrices for skinned models (uBones[75] of mat4), if present
+        try:
+            bones_seen = json.loads(ws.eval(DRAIN_BONES) or "null")
+        except Exception:
+            bones_seen = None
 
         manifest = []
         for i, ((ctx, gid), b) in enumerate(sorted(snap.items())):
@@ -796,6 +875,7 @@ def harvest(url, out, headless, max_wait, w, h):
                        "canvas": [last_probe.get("cw"), last_probe.get("ch")]},
             "buffers": manifest,
             "draws": draws_seen,
+            "bones": bones_seen,
             "timeline": timeline,
         }
         with open(os.path.join(out, "manifest.json"), "w") as f:
