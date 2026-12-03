@@ -36,15 +36,33 @@ def to_triangles(seq, mode, restart):
     if mode == 4:
         return [tuple(seq[i:i + 3]) for i in range(0, len(seq) - 2, 3)]
     if mode == 5:
+        # TRIANGLE_STRIP with degenerate-restarts. OSGJS concatenates many
+        # small strips into one draw call, separated by repeated indices
+        # (a,b,b / a,b,b,a patterns). Winding parity MUST reset per segment:
+        # a single-degenerate restart (spacing 2) shifts global parity, and
+        # decoding as one continuous strip inverts every other segment —
+        # backface culling then hides ~half the model (measured: knight
+        # torso/shield rendered dark from below, user: "lacking vertices").
         tris = []
-        for i in range(len(seq) - 2):
-            a, b, c = seq[i], seq[i + 1], seq[i + 2]
-            if restart in (a, b, c) and restart is not None:
+        seg = []
+        for v in seq:
+            if len(seg) >= 2 and seg[-1] == v:
+                # degenerate repeat: emit the finished segment. New segment
+                # starts from the repeated vertex; consume ALL consecutive
+                # repeats (a,b,b,b,c -> one restart) before continuing.
+                for i in range(len(seg) - 2):
+                    a, b, c = seg[i], seg[i + 1], seg[i + 2]
+                    tris.append((a, b, c) if i % 2 == 0 else (b, a, c))
+                seg = [seg[-1]]
                 continue
-            if (i % 2 == 0):
-                tris.append((a, b, c))
-            else:
-                tris.append((b, a, c))
+            if len(seg) == 1 and seg[0] == v:
+                # second repeat of a double-degenerate — skip, seg already
+                # starts at the pivot vertex
+                continue
+            seg.append(v)
+        for i in range(len(seg) - 2):
+            a, b, c = seg[i], seg[i + 1], seg[i + 2]
+            tris.append((a, b, c) if i % 2 == 0 else (b, a, c))
         return tris
     return [tuple(seq[i:i + 3]) for i in range(0, len(seq) - 2, 3)]
 
