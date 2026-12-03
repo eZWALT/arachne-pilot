@@ -365,11 +365,30 @@ def reconstruct_pos_uv(m, raw, dequant=None):
             pos = [(v[0] / 65535 * 2 - 1, v[1] / 65535 * 2 - 1,
                     v[2] / 65535 * 2 - 1) for v in vals]
         elif ptyp == 5126 and psize == 4:
-            # floatx4 (xyzw; w is ignored — OSGJS draws some meshes this way,
-            # e.g. "Wrath of the Dragon"). xy z are already object-space.
+            # floatx4 (xyzw): the SAME PBR shader consumes it — Vertex.xyz in
+            # raw floats (NOT normalized to [0,1]) plus Vertex.w bias, then
+            # uQVS / const + uQVT ("Wrath of the Dragon" gid14: xyz~0.36,
+            # qvs~(55,100,189) — object-scale placement, no 65535 divide).
             vals = decode_attr(raw[(g["ctx"], p["gid"])],
                               {**p, "size": 4})
-            pos = [(v[0], v[1], v[2]) for v in vals]
+            if qvs and qvt and dequant is not None:
+                const, divide, swz = dequant
+                idx = {"xyz": (0, 1, 2), "zxy": (2, 0, 1), "yzx": (1, 2, 0),
+                       "xzy": (0, 2, 1), "zyx": (2, 1, 0), "yxz": (1, 0, 2)}[swz]
+                k = (const[idx[0]], const[idx[1]], const[idx[2]])
+                pos = []
+                for v in vals:
+                    x, y, z = v[0] + v[3], v[1] + v[3], v[2] + v[3]
+                    if divide:
+                        pos.append((x * qvs[0] / k[0] + qvt[0],
+                                    y * qvs[1] / k[1] + qvt[1],
+                                    z * qvs[2] / k[2] + qvt[2]))
+                    else:
+                        pos.append((x * qvs[0] * k[0] + qvt[0],
+                                    y * qvs[1] * k[1] + qvt[1],
+                                    z * qvs[2] * k[2] + qvt[2]))
+            else:
+                pos = [(v[0], v[1], v[2]) for v in vals]
         elif ptyp == 5126 and psize == 3:
             pos = decode_attr(raw[(g["ctx"], p["gid"])], p)
             if len(pos) < 100:
