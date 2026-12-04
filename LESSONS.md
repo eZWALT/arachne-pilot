@@ -1258,3 +1258,37 @@ Any GLB that trips the guard is transparently re-decoded (cached by
 `sha1(path:mtime)`), so Tripo's 4.9M-tri retriever now loads correctly through
 `load()` with no special-casing at the call site. Verified: span 0.981,
 max |v| 0.491, 200k-tri preview decoded in ~3 s including the transform pass.
+
+### §5 addendum 4 — the production path didn't save the shader it needed (4 Dec)
+
+Vorago caught it: the shard1-pokemon GLBs banked to S3 were paper-thin
+(Monke axis ratio 0.05:0.09:1). Root cause was NOT the decoder — the
+decoder was fine — but a plumbing gap:
+
+- The shader-drain (`DRAIN_SHADERS` → `manifest["shaders"]`) existed only in
+  `attic/sf_sync_capture.py`. The production path `sf_full.py` →
+  `attic/sf_harvest.py` never wrote the key, so all 12 shard manifests had
+  `shaders: []`, and `sf_glb.py` silently fell back to a stale hardcoded
+  dequant constant from an older session.
+- Lesson extracted twice over: (1) when a correctness input is
+  session-randomized, the fallback for a missing input must FAIL LOUDLY,
+  not use a default — `sf_glb.py` now raises `SystemExit` when
+  `parse_glsl_dequant_const()` returns None. (2) A capture path and its
+  debug twin (`sf_sync_capture` vs `sf_harvest`) will drift; the fix is to
+  share the serialization, not duplicate it.
+
+Re-harvested all 12 with the fixed pipeline (fresh sessions, fresh
+shaders): 11/12 healthy (Charizard/Mr.Mime/Lucario/Mew/Monke/badges/
+cap/centers all proportioned and textured). 3 models show visual-gate
+FAILs that are false negatives (white/albedo-bright models count as
+background at the 245-ink threshold) — gate noted for retuning, geometry
+itself is correct (face_gate_delta 0.0 on all three). Banked as
+`arachne/sketchfab/shard1-pokemon-v2/` + `MANIFEST.sha256`; the old
+`shard1-pokemon/` stays as-is (write-once) — v2 supersedes it.
+
+Also: Models-Resource sanity tooling is now first-class:
+`tools/models_resource/relay_server.py` (CF-passing tab → local disk),
+`tools/models_resource/contact_sheet.py` (zip → Blender studio rig →
+tiles), `tools/models_resource/smd_to_obj.py` (Pokemon rips are
+SMD-heavy; Blender has no native importer). Pokemon harvest verified:
+24 zips across 12 games render species-correct.
