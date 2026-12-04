@@ -5,6 +5,7 @@ renders/*.png
 !renders/pokemon_sheet*.png
 !renders/shard1_v2_sheet12.png
 !renders/pokemon_sv_sheet.png
+!renders/pokemon_textured_sheet.png
 # caches
 __pycache__/
 *.pyc

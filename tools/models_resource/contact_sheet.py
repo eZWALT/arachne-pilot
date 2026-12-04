@@ -27,16 +27,42 @@ MESH_EXT = (".obj", ".glb", ".gltf", ".fbx", ".stl", ".ply", ".dae", ".3ds",
 
 
 def first_mesh(zip_path: str, cache: str) -> str | None:
-    """Extract the largest mesh member to cache; return its path or None."""
+    """Extract meshes AND textures to cache; return the primary mesh path.
+
+    Textures are extracted next to the mesh so .mtl map_Kd paths resolve
+    (SMD converter writes texture references into the .mtl).
+    """
     try:
         with zipfile.ZipFile(zip_path) as z:
-            members = [i for i in z.infolist()
+            infos = z.infolist()
+            members = [i for i in infos
                        if i.filename.lower().endswith(MESH_EXT)
                        and not i.filename.startswith("__MACOSX")
                        and not i.is_dir()]
             if not members:
                 return None
-            members.sort(key=lambda i: i.file_size, reverse=True)
+            # extract textures AND .mtl sidecars (any depth) so material
+            # bindings resolve; a native OBJ without its .mtl renders grey
+            for i in infos:
+                if (i.filename.lower().endswith((".png", ".tga", ".jpg",
+                                                 ".jpeg", ".bmp", ".mtl"))
+                        and not i.is_dir()):
+                    dest = os.path.join(cache, os.path.basename(i.filename))
+                    if not os.path.exists(dest):
+                        with z.open(i) as fsrc, open(dest, "wb") as fdst:
+                            fdst.write(fsrc.read())
+            images = [os.path.basename(i.filename) for i in infos
+                      if i.filename.lower().endswith((".png", ".tga", ".jpg",
+                                                      ".jpeg", ".bmp"))
+                      and not i.is_dir()]
+            # prefer formats with reliable texture binding:
+            # OBJ (ships its own .mtl) > SMD (we generate .mtl) > DAE.
+            # DAE rips often use file:/// absolute texture refs that break
+            # when extracted out of their zip directory.
+            order = {".obj": 0, ".smd": 1, ".fbx": 2, ".glb": 3, ".gltf": 4,
+                     ".dae": 5, ".3ds": 6, ".stl": 7, ".ply": 8}
+            members.sort(key=lambda i: (order.get(
+                os.path.splitext(i.filename.lower())[1], 9), -i.file_size))
             m = members[0]
             dest = os.path.join(cache, os.path.basename(m.filename))
             with z.open(m) as fsrc, open(dest, "wb") as fdst:
@@ -44,8 +70,18 @@ def first_mesh(zip_path: str, cache: str) -> str | None:
             if dest.lower().endswith(".smd"):
                 import smd_to_obj
                 obj = dest[:-4] + ".obj"
-                smd_to_obj.convert(dest, obj)
-                return obj
+                smd_to_obj.convert(dest, obj, image_files=images)
+                dest = obj
+            elif dest.lower().endswith(".dae"):
+                # DAE rips reference textures via file:/// absolute paths
+                # that break once extracted. Rewrite them to bare filenames
+                # (textures sit next to the .dae in the cache).
+                with open(dest, "r", errors="replace") as f:
+                    dae = f.read()
+                if "file:///" in dae:
+                    dae = dae.replace("file:///", "").replace("file://", "")
+                    with open(dest, "w") as f:
+                        f.write(dae)
             return dest
     except zipfile.BadZipFile:
         return None
