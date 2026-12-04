@@ -89,6 +89,12 @@ def main():
     keep_mats = len(argv) > 6 and argv[6] == "1"
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # factory reset disables user extensions — re-enable the Collada addon
+    # (Blender >= 4.5 ships it as an extension, not a builtin)
+    try:
+        bpy.ops.preferences.addon_enable(module="bl_ext.blender_org.collada_support")
+    except Exception:
+        pass
     import_mesh(in_path)
     # .blend path: open_mainfile REPLACED the empty factory scene; make sure
     # the target objects are in the CURRENT scene (they are, by construction)

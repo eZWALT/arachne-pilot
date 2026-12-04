@@ -56,11 +56,11 @@ def first_mesh(zip_path: str, cache: str) -> str | None:
                                                       ".jpeg", ".bmp"))
                       and not i.is_dir()]
             # prefer formats with reliable texture binding:
-            # OBJ (ships its own .mtl) > SMD (we generate .mtl) > DAE.
-            # DAE rips often use file:/// absolute texture refs that break
-            # when extracted out of their zip directory.
-            order = {".obj": 0, ".smd": 1, ".fbx": 2, ".glb": 3, ".gltf": 4,
-                     ".dae": 5, ".3ds": 6, ".stl": 7, ".ply": 8}
+            # OBJ (ships its own .mtl) > SMD (we generate .mtl) > DAE
+            # (sidecar textures + material bindings; FBX from Switch rips
+            # ships textureless) > FBX > GLB.
+            order = {".obj": 0, ".smd": 1, ".dae": 2, ".fbx": 3, ".glb": 4,
+                     ".gltf": 5, ".3ds": 6, ".stl": 7, ".ply": 8}
             members.sort(key=lambda i: (order.get(
                 os.path.splitext(i.filename.lower())[1], 9), -i.file_size))
             m = members[0]
