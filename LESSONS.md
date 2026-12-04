@@ -1315,3 +1315,38 @@ OBJ > SMD > FBX > GLB > DAE — because a larger DAE with broken refs
 renders worse than a smaller OBJ with live materials.
 Verified: Abra yellow/red, Manectric yellow, Bulbasaur teal (39.7k
 colored px vs 0 before), Doduo, Pokemon Center red/white.
+
+## 24. Steam Workshop (GMod/SFM) — BANKED — **no key, no login, three public endpoints**
+
+**Chain (all verified end-to-end, 12-item pilot + 200+ scaled run):**
+
+1. **Enumerate**: `steamcommunity.com/workshop/browse/?appid=4000&browsesort=totaluniquesubscribers&section=readytouseitems&p=N` — plain HTML, 30 ids/page, no auth. `IPublishedFileService/QueryFiles` needs a Steam Web API key; the browse page does NOT.
+2. **Details + URL**: `POST api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/` with `itemcount` + `publishedfileids[N]` (batches of 100). **~50-70 % of items return an empty `file_url`** (visibility/billing flags — same items the site marks "login to download"). Filter them out; the harvestable fraction is still enormous (GMod ~600k items total).
+3. **Download**: `file_url` → Steam CDN (`cdn.steamusercontent.com`) — **plain fetch, no auth, no CF**. Datacenter-friendly (Lane 2 needs no VPN).
+4. **Unwrap**: first byte `0x5d` = LZMA1 (`lzma.decompress(blob, format=lzma.FORMAT_ALONE)`) → `GMAD` magic.
+5. **GMA v3 layout** (byte-exact, from hexdump archaeology):
+   - `GMAD` | ver(1) | steamid(8) | **timestamp(8, u64!)** | content(cstr) | name(cstr) | desc(cstr) | author(cstr) | addonver(4)
+   - file table: `while u32 != 0: name(cstr) + size(i64) + crc(u32)` ← **crc per entry, inline!**
+   - payload = concatenated file blobs in table order. Verify: `sum(sizes) == len(rest)` exactly.
+6. **Extract → models**: files under `models/**/*.mdl` + `.vtx` + `.vvd` (+ `.vtf` textures) decode with `lib/mdl_obj.py` (verified: piano 2,137 V / Halo Warthog 3,171 V).
+
+**Gotchas:**
+- "Compressed data ended before end-of-stream marker" on download = truncated read, not a bad file — retry.
+- `GMAD` spec confusion online: timestamp is 8 bytes (not 4), author is a cstring (not 1 byte), and file-table CRC is inline (not a trailing block). All three wrong-at-once gives garbled names with absurd sizes.
+- Tooling: `tools/steam_workshop/{harvest.py,gma_extract.py,query_files.py}` — SFM = appid 1840, same chain.
+
+## 25. MEGA folders — CRYPTO SOLVED, quota is the only wall
+
+**Scheme (verified 81/81 names on the 14.6 GB PokéModels folder):**
+- `POST g.api.mega.co.nz/cs?id=1&n=<handle>` (the `n` **goes in the query string**, not a header — a header gets you `-15`)
+- node `k` field: `'sharehandle:wrapped32'` → **AES-CBC (iv=0) per 16-byte block** with the folder master key
+- **file key = XOR-fold: k[0:4] ^ k[4:8]**; CTR nonce = k[4:6]||(0,0)
+- attrs: AES-CBC iv=0 with folded key → `MEGA{"n": "<name>"}`
+- payload: AES-CTR, 128-bit counter = nonce || incrementing low word
+- download URL: `{'a':'g','p':<id>,'g':1}` → `{'g': <storage url>}`
+
+**Quota**: anonymous transfer quota is per-IP (rolling ~6 h). API returns `-9` (EOVERQUOTA) on `g` even when `uq` shows no overage fields — trust the `g` result, not `uq`. Fleet answer: rotate egress IPs (Lane 3, residential proxy) — `tools/mega/mega_fetch.py` + `poke_fetch_loop.sh` handle retry.
+
+## 26. Models Resource — worker resurrection protocol
+
+The in-page worker dies on any navigation (Cloudflare re-challenge, manual reload). **Tasks survive in `localStorage.__PK_TASKS`**; the name map per game can be rebuilt from game-page HTML (`?page=N`, ~197 assets/page, regex `asset/(\d+)/` + link text) in seconds. Re-inject worker v5 (reads tasks from localStorage, takes names from the asset-page `<h1>`, resumes from `S.idx`). Lesson: **state in page memory is volatile; state in localStorage is cheap insurance** — bake localStorage persistence into the FIRST version of any in-page worker.
