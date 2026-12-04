@@ -51,9 +51,13 @@ def load_gma(path_or_bytes):
     else:
         with open(path_or_bytes, "rb") as f:
             raw = f.read()
-    # Workshop wraps some GMAs in LZMA1 (0x5d header)
+    # Workshop wraps some GMAs in LZMA1 (0x5d header). Some uploads carry a
+    # few trailing bytes after the LZMA end-of-stream marker; one-shot
+    # lzma.decompress() raises on those, so use the streaming decompressor
+    # and ignore trailing data.
     if raw[:1] == b"\x5d":
-        raw = lzma.decompress(raw, format=lzma.FORMAT_ALONE)
+        dec = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE)
+        raw = dec.decompress(raw)
     if raw[:4] != MAGIC:
         raise ValueError(f"not a GMA (magic {raw[:4]!r})")
     f = io.BytesIO(raw)

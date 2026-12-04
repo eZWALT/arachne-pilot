@@ -30,7 +30,7 @@ UA = {"User-Agent": "Mozilla/5.0 (arachne)"}
 
 
 def browse_ids(appid: int, page: int, sort="totaluniquesubscribers",
-              search="") -> list[str]:
+              search="", retries: int = 3) -> list[str]:
     params = {
         "appid": appid,
         "browsesort": sort,
@@ -42,10 +42,17 @@ def browse_ids(appid: int, page: int, sort="totaluniquesubscribers",
         params["searchtext"] = search
     url = ("https://steamcommunity.com/workshop/browse/?"
            + urllib.parse.urlencode(params))
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        html = r.read().decode("utf-8", "replace")
-    return sorted(set(re.findall(r"filedetails/\?id=(\d+)", html)))
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                html = r.read().decode("utf-8", "replace")
+            return sorted(set(re.findall(r"filedetails/\?id=(\d+)", html)))
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            time.sleep(2 * (attempt + 1))
+    raise last_err if last_err else RuntimeError("browse failed")
 
 
 def file_details(ids: list[str]) -> list[dict]:
@@ -61,19 +68,26 @@ def file_details(ids: list[str]) -> list[dict]:
     return d["response"]["publishedfiledetails"]
 
 
-def download(url: str, dest: str) -> int:
-    req = urllib.request.Request(url, headers=UA)
-    n = 0
-    tmp = dest + ".part"
-    with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as f:
-        while True:
-            chunk = r.read(1 << 20)
-            if not chunk:
-                break
-            n += len(chunk)
-            f.write(chunk)
-    os.replace(tmp, dest)
-    return n
+def download(url: str, dest: str, retries: int = 3) -> int:
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            n = 0
+            tmp = dest + f".{os.getpid()}.{attempt}.part"
+            with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as f:
+                while True:
+                    chunk = r.read(1 << 20)
+                    if not chunk:
+                        break
+                    n += len(chunk)
+                    f.write(chunk)
+            os.replace(tmp, dest)
+            return n
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            time.sleep(2 * (attempt + 1))
+    raise last_err if last_err else RuntimeError("download failed")
 
 
 def main():
@@ -98,7 +112,11 @@ def main():
     for page in range(1, args.pages + 1):
         if got >= args.max:
             break
-        ids = browse_ids(args.appid, page, search=args.search)
+        try:
+            ids = browse_ids(args.appid, page, search=args.search)
+        except Exception as e:  # noqa: BLE001
+            print(f"! page {page} failed after retries: {e}")
+            continue
         ids = [i for i in ids if i not in done_ids]
         if not ids:
             continue
