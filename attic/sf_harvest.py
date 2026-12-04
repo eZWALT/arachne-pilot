@@ -876,6 +876,11 @@ def harvest(url, out, headless, max_wait, w, h):
             "buffers": manifest,
             "draws": draws_seen,
             "bones": bones_seen,
+            # per-session GLSL: the dequant constant is randomized per
+            # browser session. Without this key sf_glb falls back to a
+            # hardcoded constant and the GLB comes out paper-thin (LESSONS §5
+            # addendum 3). Drain before the socket closes.
+            "shaders": json.loads(ws.eval(DRAIN_SHADERS) or "[]"),
             "timeline": timeline,
         }
         with open(os.path.join(out, "manifest.json"), "w") as f:

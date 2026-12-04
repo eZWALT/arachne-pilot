@@ -887,6 +887,14 @@ def main_argv(argv=None):
 
     m, raw = load_draw_state(a.dir)
     dequant = parse_glsl_dequant_const(m.get("shaders"))
+    if dequant is None:
+        # Sketchfab randomizes the dequant constant per browser session
+        # (LESSONS §5 addendum 3). Without the live shader the GLB comes out
+        # paper-thin (Vorago: Monke axis ratio 0.05:0.09:1). Fail loudly
+        # instead of silently deforming with a stale constant.
+        raise SystemExit(
+            "FATAL: no vertex shader in manifest — recapture with "
+            "sf_harvest.py (shaders key) before building the GLB")
     (verts, uvs, faces, face_ranges, submesh_urls,
      submesh_tpix) = reconstruct_pos_uv(m, raw, dequant)
     verts, faces, face_ranges = prune_ground_plane(verts, faces, face_ranges)

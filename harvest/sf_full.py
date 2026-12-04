@@ -231,6 +231,7 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
                 "--tex", os.path.join(out, "textures"), "--out", glb])
         except Exception as e:  # GLB is best-effort; OBJ is the fallback
             glb_error = f"{type(e).__name__}: {e}"
+            print(f"[{uid}] GLB build failed: {glb_error}", flush=True)
         else:
             glb_error = None
         # raw buffers are large; keep only the manifest + geometry.obj. Set
