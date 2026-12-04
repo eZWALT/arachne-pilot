@@ -1292,3 +1292,26 @@ Also: Models-Resource sanity tooling is now first-class:
 tiles), `tools/models_resource/smd_to_obj.py` (Pokemon rips are
 SMD-heavy; Blender has no native importer). Pokemon harvest verified:
 24 zips across 12 games render species-correct.
+
+### §7 addendum — sanity renders must bind TEXTURES, not just geometry (4 Dec)
+
+Walter caught the Pokemon sanity sheets rendering grey. Three separate
+texture-binding bugs in the sanity tooling (geometry was always fine):
+
+1. **OBJ zips carry `.mtl` sidecars** — extractors that pull only the mesh
+   lose every material. `contact_sheet.py` now extracts `.mtl` + images
+   alongside the mesh. Symptom: neutral-grey renders with perfect
+   silhouettes.
+2. **SMD has no material file**: each triangle is preceded by a material
+   name line (e.g. `Texture_0.png`). `smd_to_obj.py` now emits OBJ
+   groups + `usemtl` per material and writes an `.mtl` mapping each name to
+   the matching image in the zip (normalized + fuzzy match).
+3. **DAE rips use `file:///` absolute texture refs** which break the moment
+   files leave their zip directory — rewritten to bare filenames at extract
+   time (images sit next to the DAE in cache).
+
+Also: prefer mesh formats by texture reliability, not size —
+OBJ > SMD > FBX > GLB > DAE — because a larger DAE with broken refs
+renders worse than a smaller OBJ with live materials.
+Verified: Abra yellow/red, Manectric yellow, Bulbasaur teal (39.7k
+colored px vs 0 before), Doduo, Pokemon Center red/white.
