@@ -27,6 +27,15 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
+    def do_HEAD(self):
+        p = urllib.parse.unquote(urllib.parse.unquote(self.path.lstrip("/")))
+        p = p[4:] if p.startswith("put/") else p
+        dest = os.path.join(ROOT, p)
+        code = 200 if (os.path.isfile(dest) and os.path.getsize(dest) > 0) else 404
+        self.send_response(code)
+        self._cors()
+        self.end_headers()
+
     def do_OPTIONS(self):
         self.send_response(204)
         self._cors()

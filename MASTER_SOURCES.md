@@ -1,4 +1,4 @@
-# ARACHNE-HACK — MASTER 3D Asset Source List (v3, 4 Dec 2026)
+# ARACHNE-HACK — MASTER 3D Asset Source List (v4, 4 Dec 2026)
 
 **For:** EC2+VPN rip fleet planning. Every source below cross-checked against `s3://speridlabs-raw-datasets/vorago/` (365 data dirs + v1/internet 89 + v1/games 1,585), arachne pilot banks, MATRIX.md (30 sources), GAME_RIP_SOURCES.md.
 **Legend:** ✅ = banked/proven recipe · 🆕 = new this wave · 🔄 = in progress now · ☁️ = already on S3 (don't re-ingest)
@@ -11,7 +11,7 @@
 | 2 | **Adam's Archive** (GSheet 1N860qHH...) | 1,824 games ripped (Mega) | 🆕 **P0 — biggest add** | MEGA crypto (solved) + per-game folders |
 | 3 | **GMod Workshop** (app 4000) | ~600k items | 🆕 P0 | Steam Web API + GMA parser |
 | 4 | **SFM Workshop** (app 1840) | ~200k items | 🆕 P0 | same + DMX/mdl (mdl_obj.py exists) |
-| 5 | **MEGA PokéModels** (RTB) | 81 archives / 14.6 GB | catalogued, quota-blocked → retry | MEGA API + AES ✅ |
+| 5 | **MEGA PokéModels** (RTB) | 81 archives / 14.6 GB | 🔄 catalogued ✅, fetch loop retrying quota | tools/mega/mega_fetch.py ✅ |
 | 6 | **GameBanana** | 573,904 subs | ✅ recipe, ~30 banked | apiv11 JSON + /dl/ zips ✅ |
 | 7 | **Nexus Mods** | very large | HOSTILE (CF+key) | P2, browser fleet only |
 | 8 | **ModDB** | large | HOSTILE (CF) | P2 |
