@@ -149,6 +149,9 @@ class MegaFolder:
 
     def download(self, item: dict, out_root: str) -> str:
         g = self._api({"a": "g", "p": item["id"], "g": 1})
+        if isinstance(g, int):
+            raise IOError(f"MEGA API error {g} (over quota)" if g == -9
+                          else f"MEGA API error {g}")
         url = g.get("g")
         if not url:
             raise IOError("no url (quota or gone)")
