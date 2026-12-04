@@ -141,3 +141,60 @@ Follows `ARCHITECTURE.md` conventions (Lane B "session-bound", spot-friendly sta
   - Walter's GDrive = Marvel Rivals, 15 files banked at `arachne/marvel-rivals-gdrive/` (§4).
   - VG-Resource thread = MEGA "PokéModels", 81 archives / 14.64 GB catalogued with full decryption; download quota-blocked now, retry in ~5.5 h (§3).
 - **S3 paths:** `arachne/models-resource/` (pilot), `arachne/models-resource/pokemon/` (full Pokémon set), `arachne/marvel-rivals-gdrive/` (GDrive rips), `arachne/mega-pokemon/` (planned).
+
+---
+
+# Game-Rip Source Addendum 2 (4 Dec 2026) — cross-checked vs S3 + ChatGPT list
+
+**Author:** main agent · **Trigger:** Walt's Dec-4 research dump (game-ripping communities) + ChatGPT's "biggest game ripper communities" analysis.
+**Method:** every candidate diffed against (a) `s3://speridlabs-raw-datasets/vorago/data/` (365 dirs), (b) `vorago/v1/internet/` (89 dirs incl. gamebanana/sketchfab-2023/steam-workshop/TabletopSim), (c) `vorago/v1/games/` (1,585 Steam games — Ludorum's direct-extraction lane), (d) arachne-hack `assets/` pilot bank, (e) MATRIX.md 30 sources.
+
+## Verdict table (NEW actionable sources only)
+
+| # | Source | Volume (est.) | Already on S3? | Access | Priority |
+|---|---|---|---|---|---|
+| N1 | **Adam's Archive (Google Sheet)** | 1,824 games ripped, Mega folders | No | GSheet read + MEGA per-game | ⭐ **P0** — biggest single add |
+| N2 | **GMod Workshop** (Steam app 4000) | ~600k workshop items | No (only TTS in steam-workshop) | Steam Web API (publishedfiledetails) | ⭐ **P0** |
+| N3 | **SFM Workshop** (app 1840) | ~200k items | No | same as N2 | ⭐ **P0** |
+| N4 | **Aplaybox** | ~100k+ MMD/game models | No | browser (Chinese, login walls vary) | **P1** |
+| N5 | **BowlRoll** (bowlroll.net) | ~200k MMD models | No | direct DL + listing crawl | **P1** |
+| N6 | **ニコニコ立体 3d.nicovideo.jp** | ~100k | No | public JSON API (nicovideo 3D) | **P1** |
+| N7 | **BOOTH 3D models** | ~300k listings | No | shop pages + DL after purchase-free items | **P1** |
+| N8 | **DeviantArt XPS heavy-hitters** (KittyInHiding, Flvck0, Crazy31139, Kanbara914) | ~10k rips | partial (20-deviantart pilot) | gallery crawl (existing recipe) | **P1** |
+| N9 | **Textures Resource** | ~100k sheets | No (sister site, same CF relay recipe) | same relay as Models Resource | **P1** |
+| N10 | **VRC Mods (vrcmods.com)** | ~10k avatars | No | direct file DL | **P2** |
+| N11 | **L4D2 + XCOM2 Workshops** | ~50k items | No | Steam Web API (same as N2/N3) | **P2** |
+| N12 | **GameModels (gamemodels.ru)** | ~50k | No | listing crawl | **P2** |
+| N13 | **ModHub Studio** | 5,343 | No | API/CDN | **P2** |
+| N14 | **Asset Ovi** | claims 2M+ | No | 403 to bots — browser relay | **P2** (verify claim) |
+| N15 | **skowt.cc** (ex-wanderer.moe) | gacha chars (Genshin/HSR/ZZZ/WW) | No | per-char DL | **P1** for anime quality |
+| N16 | **free3d.xyz** | AAA DB | No | listing | **P2** |
+| N17 | **Ckang backup drive + bu33y roundup** | curated | No | GDrive (same recipe as Marvel Rivals) | **P2** |
+| N18 | **r/GameRipping pinned resources + ReShax/XeNTaX/CG-in-Games knowledge bases** | meta | n/a | knowledge, not assets | background |
+| N19 | **Implying Rigged wiki / Marvel Mods catalog / cs.rin.ru AES thread / RTB scripts thread** | meta | n/a | knowledge | background |
+| N20 | **GBAtemp / DCinside / Baidu Tieba 模型提取吧 / Live2DHub** | community | n/a | forums → hunt mirrors | opportunistic |
+
+## Already have (do NOT re-ingest)
+
+- **NASA 3D, NIH 3D, Smithsonian, MorphoSource, Archive.org, Thingiverse/Printables, Poly Pizza, ambientCG, Polyhaven, BlenderKit, BlendSwap, Free3D, cadnav, itch.io, OpenGameArt, Sketchfab-2023 (via vorago/v1), GameBanana (banked pilot; MATRIX says 573k more), Thunderstore, Roblox (vorago/roblox hi/lo), TabletopSim workshop, aoe4/iw7-extracted-assets, omniworld-game, gamerealm** — all present under `vorago/data/` or `vorago/v1/`.
+- **CS2 (~13k GLBs) and SCP:SL (~3.2k GLBs)** — ChatGPT mentioned these as already extracted; they live in Ludorum's direct-extraction lane, not ours.
+- **DeviantArt** — pilot banked; N8 extends it to specific XPS heavy-hitters.
+- **Models Resource** — 9k+ zips banked; Pokemon harvest completing now.
+- **Sketchfab** — vorago/v1 has 2023 crawl; our WebGL lane adds NEW models beyond it.
+
+## Steam Workshop lanes (N2/N3/N11) — the big volume play
+
+Steam Web API `IPublishedFileService/QueryFiles` (public, no key for the web endpoint via CDN proxying) paginates workshop items per app: GMod 4000 (~570k items), SFM 1840, L4D2 550, XCOM2 268500. Each item → `publishedfiledetails` → `file_url` (direct zip on Steam CDN). Format: `.gma` (GMod) — needs a GMA→files extractor (open-source parsers exist; lump content: vmt/vtf/mdl). SFM ships `.zip` with DMX + .mdl. Source MDL already decoded by our `tools/mdl_obj.py`.
+- Effort: **4–6 h to a GMA parser + worker**; volume potential: **hundreds of thousands of meshes**. This is the single largest un-tapped lane after Adam's Archive.
+- Egress: Steam CDN is datacenter-friendly (Workshop files are free, not purchase-gated) — plain EC2 fine, VPN optional.
+
+## Adam's Archive deep-dive (N1)
+
+- Google Sheet `1N860qHHlzj7zL2FHCnz4VcGCRSGOxnxa63pKZDwf3Sc` → tabs incl. Games (~1,824 rows) + Sites.
+- Each row = game + MEGA link + format notes. Our MEGA crypto path (from PokéModels, `/tmp/mega_list_working.py` scheme) is reusable per folder.
+- Est. payload: multi-TB. Needs quota juggling across IPs (residential proxy rotation for MEGA transfer quota) — fits the EC2+VPN fleet design.
+- Priority order within: fighting-game rips (JoJo/DBFZ/Tekken), Nintendo first-party, anime arena fighters.
+
+## Discord/forums (background knowledge, not direct sources)
+
+The Spriters Resource #models-resource (70 cached msgs read — PNG vs DDS debate, Kamen Rider rip showcases), VG Resource Discord, ReShax directory, XeNTaX (richwhitehouse), r/GameRipping mod Discord, CG-in-Games, Live2DHub, Baidu Tieba, DCinside Unity gallery, GBAtemp, cs.rin.ru AES keys, RTB scripts thread, Marvel Mods catalog, Implying Rigged wiki. Use as **discovery** for mirrors, not as ingestion endpoints (except attachments threads).
