@@ -5,7 +5,7 @@ set -uo pipefail
 APPID="$1"; PREFIX="$2"; MAX="${3:-2000}"
 DEST="/opt/arachne/data/workshop_${APPID}"
 mkdir -p "$DEST"
-cd /opt/arachne/arachne-pilot || cd /opt/arachne/arachne
+cd /opt/arachne/arachne-pilot || cd /opt/arachne
 
 while true; do
   timeout 21600 .venv-arachne/bin/python tools/steam_workshop/harvest.py "$APPID" "$DEST" --pages 100 --max "$MAX" || true
