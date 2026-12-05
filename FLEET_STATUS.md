@@ -29,3 +29,25 @@
 - Launch: `fleet/launch_node.sh <name> <lane> [args]` (SSM-managed, no SSH SG needed).
 - Lanes restart-safe via `_state.jsonl` + `--size-only` S3 sync (write-once).
 - Repo: public mirror `github.com/eZWALT/arachne-pilot` (main), private `speridlabs/arachne` (branch `arachne-hack-pilot`).
+
+## Fleet status — 5 Dec 21:45 (v2)
+
+**12 active lanes, ~$2.5/h.** S3 total: 846,522 objects / 537 GB (+537 MB/min compound).
+
+| Lane | Node | Status |
+|---|---|---|
+| Steam GMod (4000) | arachne-ws-gmod-2 | ✅ banking (relaunched after spot reclaim; prior 1,909 synced) |
+| Steam SFM (1840) | arachne-ws-sfm-2 | ✅ banking (771+) |
+| Steam TF2 (440) | arachne-ws-tf2 | ✅ banking |
+| Steam L4D2 (550) | arachne-ws-l4d2 | ✅ banking |
+| Steam Portal 2 (620) | arachne-ws-portal2 | ✅ banking |
+| Steam CS:S (240) | arachne-ws-css | ✅ banking |
+| GameBanana | arachne-gamebanana-2 | ✅ banking (prior 2,458 synced) |
+| BlenderKit (.blend) | arachne-blenderkit | ✅ banking (query-sharded past 10k cap) |
+| Fab (Epic) | arachne-fab | ✅ banking (assetFormatType.code schema fixed) |
+| OpenGameArt | arachne-opengameart | ✅ banking (relative-href fix) |
+| MEGA PokéModels | arachne-mega-3 | ⏸ owner-quota blocked (needs free account login) |
+| archive3d/cadnav | arachne-archive3d | ⏸ CF/geo-blocked from AWS (needs residential) |
+
+**Blocked list (accounts):** MEGA (Walter creating 1-2 free accounts), CGTrader, TurboSquid, DAZ, RenderHub (email-code farming).
+**Blocked list (VPN/residential):** MEGA anonymous, cadnav, free3d downloads.
