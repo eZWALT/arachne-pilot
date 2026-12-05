@@ -19,7 +19,9 @@ GMA format (after 'GMAD' magic):
   -- file payloads in order --
 
 Files may be LZMA1-compressed as a whole (Workshop downloads). Detect by
-first byte 0x5d and decompress with lzma.FORMAT_ALONE.
+first byte 0x5d and decompress with lzma.FORMAT_ALONE. Some SFM uploads
+are ZIP containers instead (models + materials directly, no GMA inside) —
+those are handled by extract() falling back to plain zip extraction.
 
 Usage:
   gma_extract.py <file.gma> [--list] [--out DIR]
@@ -31,6 +33,7 @@ import lzma
 import os
 import struct
 import sys
+import zipfile
 
 MAGIC = b"GMAD"
 
@@ -89,6 +92,21 @@ def load_gma(path_or_bytes):
 
 
 def extract(path_or_bytes, out_dir: str, only_exts=None) -> list[str]:
+    path = path_or_bytes if isinstance(path_or_bytes, str) else None
+    # ZIP container (some SFM uploads post raw zips, not GMAs): the zip
+    # members ARE the content (models/materials), so extract them directly.
+    if path and zipfile.is_zipfile(path):
+        written = []
+        with zipfile.ZipFile(path) as z:
+            for i in z.infolist():
+                if i.is_dir():
+                    continue
+                dest = os.path.join(out_dir, i.filename.replace("\\", "/"))
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with z.open(i) as fsrc, open(dest, "wb") as fdst:
+                    fdst.write(fsrc.read())
+                written.append(dest)
+        return written
     meta, raw, data_start = load_gma(path_or_bytes)
     f = io.BytesIO(raw)
     f.seek(data_start)
@@ -103,6 +121,17 @@ def extract(path_or_bytes, out_dir: str, only_exts=None) -> list[str]:
             out.write(blob)
         written.append(dest)
     return written
+
+
+def sniff(path: str) -> str:
+    """Classify a Workshop download: 'gma', 'zip', or 'other'."""
+    if zipfile.is_zipfile(path):
+        return "zip"
+    with open(path, "rb") as f:
+        head = f.read(5)
+    if head[:1] == b"\x5d" or head[:4] == MAGIC:
+        return "gma"
+    return "other"
 
 
 if __name__ == "__main__":

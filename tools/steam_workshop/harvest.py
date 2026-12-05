@@ -133,6 +133,29 @@ def main():
             gma_path = os.path.join(args.outdir, f"{fid}__{safe}.gma")
             try:
                 n = download(url, gma_path)
+                from gma_extract import sniff
+                kind = sniff(gma_path)
+                ext_dir = os.path.join(args.outdir, "extracted", str(fid))
+                files = extract(gma_path, ext_dir) if not args.keep_gma else []
+                if kind == "zip":
+                    # ZIP container: members extracted; state n_files from disk
+                    n_files = len(files)
+                    is_model = any("/models/" in p or p.endswith(".mdl")
+                                   for p in files)
+                    if not args.keep_gma:
+                        os.unlink(gma_path)
+                    with open(state_path, "a") as sf:
+                        sf.write(json.dumps({
+                            "id": fid, "title": title, "size": n,
+                            "n_files": n_files, "type": "model" if is_model
+                            else "other", "container": "zip",
+                            "subscribers": det.get("subscriptions", 0),
+                        }, ensure_ascii=False) + "\n")
+                    done_ids.add(fid)
+                    got += 1
+                    print(f"+ {fid} {title} ({n:,} B, zip {n_files} files)")
+                    time.sleep(0.5)
+                    continue
                 meta, raw, _ = load_gma(gma_path)
                 ext_dir = os.path.join(args.outdir, "extracted", str(fid))
                 files = extract(gma_path, ext_dir) if not args.keep_gma else []
