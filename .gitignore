@@ -13,3 +13,4 @@ __pycache__/
 /tmp
 .DS_Store
 renders/sf_trust/
+logs/
