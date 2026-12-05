@@ -28,7 +28,7 @@ ID=$(aws ec2 run-instances --profile $PROFILE --region $REGION \
   --key-name arachne-fleet \
   --iam-instance-profile Name=ai-engineer-training \
   --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":200,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
-  --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=project,Value=eidos},{Key=owner,Value=walter@speridlabs.com},{Key=arachne-lane,Value=$LANE}]" \
+  --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=project,Value=eidos},{Key=owner,Value=walter@speridlabs.com},{Key=arachne-lane,Value=$LANE}]" "ResourceType=volume,Tags=[{Key=Name,Value=$NAME},{Key=project,Value=eidos},{Key=owner,Value=walter@speridlabs.com}]" \
   --user-data "file://$HERE/user_data.sh" \
   --count 1 --query 'Instances[0].InstanceId' --output text)
 
