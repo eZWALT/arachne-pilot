@@ -19,6 +19,12 @@ case "$LANE" in
     CMD="nohup bash fleet/cadnav_lane.sh ${1:-1} ${2:-55207} > /tmp/lane.log 2>&1 &";;
   archive3d)
     CMD="nohup bash fleet/archive3d_lane.sh ${1:-1} ${2:-30000} > /tmp/lane.log 2>&1 &";;
+  blenderkit)
+    CMD="nohup bash fleet/blenderkit_lane.sh > /tmp/lane.log 2>&1 &";;
+  opengameart)
+    CMD="nohup bash fleet/opengameart_lane.sh > /tmp/lane.log 2>&1 &";;
+  fab)
+    CMD="nohup bash fleet/fab_lane.sh > /tmp/lane.log 2>&1 &";;
   *) echo "unknown lane $LANE"; exit 1;;
 esac
 
