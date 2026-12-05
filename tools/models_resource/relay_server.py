@@ -26,6 +26,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        # Chrome Private Network Access: HTTPS page -> localhost relay
+        self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def do_HEAD(self):
         p = urllib.parse.unquote(urllib.parse.unquote(self.path.lstrip("/")))
