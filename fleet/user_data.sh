@@ -15,10 +15,10 @@ unzip -q /tmp/awscliv2.zip -d /tmp
 
 # Repo + venv
 mkdir -p /opt/arachne && cd /opt/arachne
-if [ ! -d arachne ]; then
-  git clone --depth 1 -b arachne-hack-pilot https://github.com/speridlabs/arachne.git || true
+if [ ! -d arachne-pilot ]; then
+  git clone --depth 1 https://github.com/eZWALT/arachne-pilot.git || true
 fi
-cd arachne/arachne-hack-pilot 2>/dev/null || cd /opt/arachne/arachne
+cd arachne-pilot || cd /opt/arachne
 
 python3 -m venv .venv-arachne
 .venv-arachne/bin/pip install --quiet pycryptodome boto3 requests

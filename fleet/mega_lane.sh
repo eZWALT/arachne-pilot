@@ -7,7 +7,7 @@ set -uo pipefail
 PREFIX="$1"; shift
 DEST="/opt/arachne/data/mega"
 mkdir -p "$DEST"
-cd /opt/arachne/arachne/arachne-hack-pilot || cd /opt/arachne/arachne
+cd /opt/arachne/arachne-pilot || cd /opt/arachne/arachne
 
 while true; do
   for URL in "$@"; do
