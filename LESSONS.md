@@ -1350,3 +1350,45 @@ colored px vs 0 before), Doduo, Pokemon Center red/white.
 ## 26. Models Resource — worker resurrection protocol
 
 The in-page worker dies on any navigation (Cloudflare re-challenge, manual reload). **Tasks survive in `localStorage.__PK_TASKS`**; the name map per game can be rebuilt from game-page HTML (`?page=N`, ~197 assets/page, regex `asset/(\d+)/` + link text) in seconds. Re-inject worker v5 (reads tasks from localStorage, takes names from the asset-page `<h1>`, resumes from `S.idx`). Lesson: **state in page memory is volatile; state in localStorage is cheap insurance** — bake localStorage persistence into the FIRST version of any in-page worker.
+
+## 31. The Models Resource — full-site harvest (v7, the icon-gid trick)
+
+**Scale**: 128,798 assets / 4,966 games / 36 consoles (site `/stats/`). Goal: all of it.
+
+**Key discovery — the icon-gid map**: every game-page asset card embeds
+`/media/asset_icons/<gid>/<aid>.png` where `<gid>` is the SAME media group id as
+the zip at `/media/assets/<gid>/<aid>.zip`. Verified 100% coverage (197/197 on
+SA2B). This means ONE game-page fetch yields the full aid→gid map — **no
+per-asset page visits at all** (~6x fewer requests). Caveat: gid varies per
+upload batch within a game (SA2B has 280, 283, 317, 351, 481...) — never
+hardcode it; always parse the icon map per page.
+
+**Games index**: `/browse/games/?p=N` (NOT `?page=` — that param is ignored and
+silently returns page 1; burned ~20 probes discovering this). 51 games/page,
+pages 1..135 = complete 4,966-game enumeration (37 consoles incl. `custom_edited`).
+Site's own `/stats/` confirms the count. Game sub-pagination for assets: also `?p=N`,
+stop when a page adds no new asset ids (pages repeat ~85-95% of links).
+
+**Download**: `/media/assets/<gid>/<aid>.zip` — no referer, no auth, no
+`?updated=` needed (verified). ~1-70 MB per zip, mostly 0.5-5 MB.
+
+**Chrome Private Network Access (PNA)**: in-page `fetch('http://127.0.0.1:8978')`
+from an HTTPS page FAILS silently ("Failed to fetch") unless the relay answers
+the preflight with `Access-Control-Allow-Private-Network: true`. Cost us ~300
+failed zips before diagnosis. Any localhost relay behind an HTTPS page needs
+this header.
+
+**Daemon survival on macOS**: backgrounded processes from agent shells die
+with the shell (SIGHUP, even nohup+disown was unreliable via setsid-less env).
+Robust answer: **launchd** (`~/Library/LaunchAgents/com.speridlabs.arachne.*`)
+with `KeepAlive: true` — relay + S3 sync both survive everything now.
+Also: launchd has a minimal PATH — `aws` lives in `/Users/ezwalt/homebrew/bin`,
+export PATH explicitly in scripts run under it.
+
+**Pipeline**: blessed CF-passed tab (browser MCP) → worker v7 in localStorage
+(`__TMR7`) → 4-way concurrent zip fetch → local relay :8978 (launchd) →
+`aws s3 sync` every 10 min → `s3://speridlabs-raw-datasets/arachne/models-resource/<console>/<game>/asset_<id>.zip`,
+local cleanup of 1-day-old zips to protect Mac disk. Throughput: ~0.8
+assets/sec (~2,900/h) single tab, bandwidth-bound at ~4-5 MB/s home uplink.
+State resume: v7 imports v6 games list, keeps only >0-asset games as done,
+requeues 0-asset games (they were relay-outage victims).
