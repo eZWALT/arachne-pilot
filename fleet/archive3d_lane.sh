@@ -27,8 +27,8 @@ for page in range(start, end + 1):
         for mid in ids[:30]:
             out = os.path.join(dest, f"a3d_{mid}.zip")
             if os.path.exists(out): continue
-            data = get(f"https://archive3d.net/?a=download&do=get&id={int(mid, 16)}", timeout=300)
-            if len(data) < 10000: continue
+            data = get(f"https://free3d.io/?a=download&do=get&id={mid}", timeout=300)
+            if len(data) < 10000 or not data.startswith(b"PK"): continue
             with open(out + ".part", "wb") as f: f.write(data)
             os.replace(out + ".part", out)
             banked += 1
