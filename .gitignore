@@ -12,3 +12,4 @@ __pycache__/
 # scratch
 /tmp
 .DS_Store
+renders/sf_trust/
