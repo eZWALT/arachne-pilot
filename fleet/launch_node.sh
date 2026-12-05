@@ -6,7 +6,7 @@ set -euo pipefail
 NAME="$1"; LANE="$2"; shift 2
 PROFILE=ai; REGION=us-east-2; AMI=ami-0a4a53369c20b0ccf
 S3BASE="s3://speridlabs-raw-datasets/arachne"
-REPO="https://github.com/eZWALT/arachne-pilot"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 case "$LANE" in
   mega)
@@ -29,7 +29,7 @@ ID=$(aws ec2 run-instances --profile $PROFILE --region $REGION \
   --iam-instance-profile Name=ai-engineer-training \
   --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":200,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=project,Value=eidos},{Key=owner,Value=walter@speridlabs.com},{Key=arachne-lane,Value=$LANE}]" \
-  --user-data file://fleet/user_data.sh \
+  --user-data "file://$HERE/user_data.sh" \
   --count 1 --query 'Instances[0].InstanceId' --output text)
 
 echo "launched $NAME ($LANE): $ID"
