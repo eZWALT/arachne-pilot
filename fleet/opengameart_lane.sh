@@ -39,7 +39,8 @@ banked = 0
 for page in range(0, 210):
     try:
         html = get(f"https://opengameart.org/art-search-advanced?keys=&field_art_type_tid[]=10&page={page}")
-        items = set(m.group(1) for m in re.finditer(rb'href="(https://opengameart\.org/content/[^"#]+)"', html))
+        items = set("https://opengameart.org" + m.group(1).decode()
+                   for m in re.finditer(rb'href="(/content/[^"#]+)"', html))
         for item in items:
             if item in seen:
                 continue
