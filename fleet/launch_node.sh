@@ -14,11 +14,11 @@ case "$LANE" in
   workshop)
     CMD="nohup bash fleet/workshop_lane.sh $1 workshop/$1 ${3:-2000} > /tmp/lane.log 2>&1 &";;
   gamebanana)
-    CMD="nohup bash fleet/gamebanana_lane.sh > /tmp/lane.log 2>&1 &";;
-  sketchfab)
-    CMD="nohup bash fleet/sketchfab_lane.sh > /tmp/lane.git log 2>&1 &";;
-  modelsresource)
-    CMD="nohup bash fleet/modelsresource_lane.sh > /tmp/lane.log 2>&1 &";;
+    CMD="nohup bash fleet/gamebanana_lane.sh ${1:-3000} > /tmp/lane.log 2>&1 &";;
+  cadnav)
+    CMD="nohup bash fleet/cadnav_lane.sh ${1:-1} ${2:-55207} > /tmp/lane.log 2>&1 &";;
+  archive3d)
+    CMD="nohup bash fleet/archive3d_lane.sh ${1:-1} ${2:-30000} > /tmp/lane.log 2>&1 &";;
   *) echo "unknown lane $LANE"; exit 1;;
 esac
 
