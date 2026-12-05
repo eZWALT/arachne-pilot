@@ -21,14 +21,13 @@ def get(url, timeout=60):
 banked = 0
 for page in range(start, end + 1):
     try:
-        html = get(f"https://archive3d.net/page/{page}")
-        ids = re.findall(rb'\?a=view&do=gallery&id=(\d+)', html) or \
-              re.findall(rb'/(\d+)\.html', html)
+        html = get(f"https://free3d.io/page/{page}")
+        ids = [m.group(1) for m in re.finditer(rb'href="/model/[^"]+/([0-9a-f]{8})"', html)]
         if not ids: continue
-        for mid in set(x.decode() for x in ids[:30]):
+        for mid in ids[:30]:
             out = os.path.join(dest, f"a3d_{mid}.zip")
             if os.path.exists(out): continue
-            data = get(f"https://archive3d.net/?a=download&do=get&id={mid}", timeout=300)
+            data = get(f"https://archive3d.net/?a=download&do=get&id={int(mid, 16)}", timeout=300)
             if len(data) < 10000: continue
             with open(out + ".part", "wb") as f: f.write(data)
             os.replace(out + ".part", out)
