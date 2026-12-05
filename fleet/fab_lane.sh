@@ -71,10 +71,11 @@ for q in queries:
                 continue
             try:
                 det = get_json(f"https://www.fab.com/i/listings/{uid}")
-                fmts = [f for f in (det.get("assetFormats") or [])
-                        if f.get("format") in FMTS] or det.get("assetFormats") or []
+                fmts = det.get("assetFormats") or []
                 for fmt in fmts:
-                    fcode = fmt.get("format")
+                    fcode = (fmt.get("assetFormatType") or {}).get("code") or fmt.get("format")
+                    if not fcode or fcode not in FMTS + ["converted-files"]:
+                        continue
                     try:
                         fl = get_json(f"https://www.fab.com/i/listings/{uid}/asset-formats/{fcode}")
                     except Exception:
