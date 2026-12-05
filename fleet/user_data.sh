@@ -15,10 +15,10 @@ unzip -q /tmp/awscliv2.zip -d /tmp
 
 # Repo + venv
 mkdir -p /opt/arachne && cd /opt/arachne
-if [ ! -d ludorum-pb-monitor ]; then
-  git clone --depth 1 https://github.com/ezwalt/ludorum-pb-monitor.git || true
+if [ ! -d arachne ]; then
+  git clone --depth 1 -b arachne-hack-pilot https://github.com/speridlabs/arachne.git || true
 fi
-cd ludorum-pb-monitor/arachne-hack-pilot 2>/dev/null || cd /opt/arachne
+cd arachne/arachne-hack-pilot 2>/dev/null || cd /opt/arachne/arachne
 
 python3 -m venv .venv-arachne
 .venv-arachne/bin/pip install --quiet pycryptodome boto3 requests
