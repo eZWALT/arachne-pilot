@@ -32,6 +32,54 @@ S3 = "s3://speridlabs-raw-datasets/vorago/arachne/adams-archive"
 # 3D-only filter: game names containing these 2D markers are skipped.
 TWO_D_MARKERS = ("game boy", "gameboy", "gba", "gbc", "snes", "nes ", "virtual boy")
 
+# Optional logged-in mode: env MEGA_EMAIL/MEGA_PASS logs the webclient in, which
+# switches MEGA's transfer quota from per-IP (anonymous) to per-account.
+# Optional REVERSE=1 env processes the shard's catalog back-to-front so a second
+# worker on the same box can grind the same shard from the other end (they meet
+# in the middle; .done/.claim markers keep them off each other's games).
+REVERSE = os.environ.get("REVERSE", "") == "1"
+
+
+def web_login(page, email: str, password: str) -> bool:
+    print(f"    login: {email}", flush=True)
+    try:
+        page.goto("https://mega.nz/login", wait_until="load", timeout=60_000)
+        for _w in range(10):
+            if page.locator('input[name="login-name2"]').count() > 0 or page.locator('input[type="email"]').count() > 0:
+                break
+            time.sleep(2)
+        filled = False
+        for se, sp, sb in [
+            ('input[name="login-name3"]', 'input[name="login-password3"]', 'button:has-text("Log in")'),
+            ('input[name="login-name2"]', 'input[name="login-password2"]', 'button.top-login-button'),
+            ('input#login-name2', 'input#login-password2', 'button.login-button'),
+            ('input[type="email"]', 'input[type="password"]', 'button:has-text("Log in")'),
+        ]:
+            try:
+                page.fill(se, email, timeout=8_000)
+                page.fill(sp, password, timeout=8_000)
+                page.click(sb, timeout=8_000)
+                filled = True
+                break
+            except Exception:
+                continue
+        if not filled:
+            print("    login form not found - anonymous mode", flush=True)
+            return False
+        for _w in range(20):
+            time.sleep(2)
+            try:
+                if page.evaluate("() => !!window.u_sid"):
+                    print("    logged in OK (u_sid)", flush=True)
+                    return True
+            except Exception:
+                pass
+        print("    login timed out - continuing anonymously", flush=True)
+        return False
+    except Exception as e:
+        print(f"    login failed ({str(e)[:60]}) - anonymous mode", flush=True)
+        return False
+
 
 def is_3d(game: str) -> bool:
     g = game.lower()
@@ -48,11 +96,18 @@ def main():
 
     os.makedirs(DATA, exist_ok=True)
     os.makedirs(DL_DIR, exist_ok=True)
+
+    mine = list(reversed(mine)) if REVERSE else mine
+
+    email = os.environ.get("MEGA_EMAIL", "")
+    password = os.environ.get("MEGA_PASS", "")
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(accept_downloads=True)
         page = ctx.new_page()
         page.set_default_timeout(60_000)
+        if email and password:
+            web_login(page, email, password)
 
         for gi, game in enumerate(mine):
             dest = os.path.join(DATA, game["game"].replace("/", "_"))
@@ -60,6 +115,11 @@ def main():
             done_marker = os.path.join(dest, ".done")
             if os.path.exists(done_marker):
                 continue
+            # claim lock: another worker (account lane) on this box may be on it
+            claim = os.path.join(dest, ".claim")
+            if os.path.exists(claim) and time.time() - os.path.getmtime(claim) < 6 * 3600:
+                continue
+            open(claim, "w").write(os.environ.get("LANE", "main"))
             url = game["mega"]
             print(f"[{gi+1}/{len(mine)}] {game['game']}: {url}", flush=True)
             try:
@@ -142,6 +202,10 @@ def main():
                     print(f"    INCOMPLETE: {moved}/{rows} - will retry on next pass", flush=True)
                 else:
                     open(done_marker, "w").write("ok")
+                try:
+                    os.remove(claim)
+                except OSError:
+                    pass
                 # sync to S3 after each game
                 subprocess.run(["aws", "s3", "sync", "--only-show-errors", "--size-only",
                                  dest, f"{S3}/{game['game'].replace('/', '_')}/"],
