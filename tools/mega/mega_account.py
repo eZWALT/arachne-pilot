@@ -85,16 +85,29 @@ def a32_to_base64(a: list[int]) -> str:
 
 class MegaAccount:
     def __init__(self, email: str, password: str):
+        import hashlib
+
         self.email = email
-        self.master_key = prepare_key(password)
-        uh = stringhash(email, self.master_key)
-        self.session = self._api_anon({"a": "us", "user": email, "uh": uh})
-        if isinstance(self.session, int) and self.session < 0:
+        email_l = email.lower()
+
+        # v2 accounts (created ~2024+): PBKDF2-SHA512(100k) with server-side salt
+        salt_resp = self._api_anon({"a": "us0", "user": email_l})
+        user_salt = salt_resp.get("s")
+        if user_salt:
+            user_salt_a32 = b64d(user_salt)
+            pbkdf2_key = hashlib.pbkdf2_hmac("sha512", password.encode(),
+                                             salt=user_salt_a32, iterations=100_000, dklen=32)
+            self.master_key = str_to_a32(pbkdf2_key[:16])
+            uh = b64e(pbkdf2_key[-16:])
+        else:
+            # v1 accounts: 65536 AES-CBC rounds + stringhash
+            self.master_key = prepare_key(password)
+            uh = stringhash(email_l, self.master_key)
+
+        self.session = self._api_anon({"a": "us", "user": email_l, "uh": uh})
+        if not isinstance(self.session, dict):
             raise RuntimeError(f"MEGA login failed for {email}: {self.session}")
-        # k = encrypted master key; we already hold it. Extract sid.
-        self.sid = self.session["tsid"] if "tsid" in self.session else self.session.get("csid", "")
-        if isinstance(self.sid, str) and len(self.sid) > 0:
-            self.sid = self.sid
+        self.sid = self.session.get("tsid") or self.session.get("csid", "")
 
     def _api_anon(self, req: dict):
         body = [req]
@@ -111,7 +124,8 @@ class MegaAccount:
         r = urllib.request.Request(f"{API}/cs?id=1&sid={self.sid}", data=json.dumps(body).encode(),
                                    headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(r, timeout=30) as resp:
-            res = json.loads(resp.read())[0]
+            raw = json.loads(resp.read())
+        res = raw[0] if isinstance(raw, list) else raw
         if isinstance(res, int) and res < 0:
             raise RuntimeError(f"MEGA API error {res}")
         return res

@@ -105,13 +105,18 @@ class MegaFolder:
         self.master = a32_to_str(b64_to_a32(key))
         self.nodes = self._fetch_tree()
 
-    def _api(self, payload: dict):
+    def _api(self, payload: dict, sid: str = None):
         api = f"https://g.api.mega.co.nz/cs?id=1&n={self.handle}"
+        if sid:
+            api += f"&sid={sid}"
         req = urllib.request.Request(
             api, data=json.dumps([payload]).encode(),
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.loads(r.read())[0]
+
+    def fetch_tree(self) -> list:
+        return self._fetch_tree()
 
     def _fetch_tree(self) -> list:
         res = self._api({"a": "f", "c": 1, "r": 1})
@@ -162,8 +167,8 @@ class MegaFolder:
                         "iv": iv.hex()})
         return out
 
-    def download(self, item: dict, out_root: str) -> str:
-        g = self._api({"a": "g", "p": item["id"], "g": 1})
+    def download(self, item: dict, out_root: str, sid: str = None) -> str:
+        g = self._api({"a": "g", "p": item["id"], "g": 1}, sid=sid)
         if isinstance(g, int):
             raise IOError(f"MEGA API error {g} (over quota)" if g == -9
                           else f"MEGA API error {g}")
