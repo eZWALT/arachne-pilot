@@ -2,7 +2,7 @@
 
 **Goal:** the Ludorum-TPB pattern, but for 3D assets: a swarm of cheap spot
 workers that continuously pull source assets, verify them, and land them in
-`s3://speridlabs-raw-datasets/arachne/` — surviving spot kills, restarts, and
+`s3://speridlabs-raw-datasets/vorago/arachne/` — surviving spot kills, restarts, and
 node churn with zero lost work.
 
 **Design principle stolen from Ludorum:** jobs are idempotent, state lives in
@@ -53,7 +53,7 @@ its keep. Lane A never needs it.
 
 ### Shard table
 
-`s3://speridlabs-raw-datasets/arachne/_shards/lane-a.json` — generated once
+`s3://speridlabs-raw-datasets/vorago/arachne/_shards/lane-a.json` — generated once
 from the pilot's proven term lists:
 
 ```json
@@ -76,10 +76,10 @@ Follows the existing bucket conventions (`MANIFEST.sha256`, write-once, size
 verify — as used by `2k2k/` and Ludorum's `_fleet/` prefixes):
 
 ```
-s3://speridlabs-raw-datasets/arachne/<source>/<sha256[:2]>/<sha256>.<ext>   # raw payload
-s3://speridlabs-raw-datasets/arachne/<source>/<sha256[:2]>/<sha256>.json   # provenance:
+s3://speridlabs-raw-datasets/vorago/arachne/<source>/<sha256[:2]>/<sha256>.<ext>   # raw payload
+s3://speridlabs-raw-datasets/vorago/arachne/<source>/<sha256[:2]>/<sha256>.json   # provenance:
     # source url, license, author, vertexCount/faceCount (verified), acquired_at
-s3://speridlabs-raw-datasets/arachne/_manifests/<shard-id>.jsonl          # progress ledger
+s3://speridlabs-raw-datasets/vorago/arachne/_manifests/<shard-id>.jsonl          # progress ledger
 ```
 
 Raw-first, convert-later: GLB conversion (like `2k2k/converted_glb/`) is a
@@ -105,7 +105,7 @@ or dedupe-first (write-once sha256 keys make re-crawls free).
 `ARCHITECTURE.md` §4. Zero NAT gateway bytes.
 
 **Credentials:** instance profile role with write access to
-`speridlabs-raw-datasets/arachne/*` only. No keys on disk, nothing to leak
+`speridlabs-raw-datasets/vorago/arachne/*` only. No keys on disk, nothing to leak
 from a reclaimed spot node.
 
 ---

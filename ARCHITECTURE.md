@@ -121,7 +121,7 @@ cost rather than a dollar-per-byte cost.
         │                          │                            │
         └────────────► S3 multipart upload ───────────────────────┘
                                     │
-                        s3://speridlabs-raw-datasets/arachne/<source>/<hash>.<ext>
+                        s3://speridlabs-raw-datasets/vorago/arachne/<source>/<hash>.<ext>
 ```
 
 - **SQS per lane**, not per source: a source's backlog must not block another's.

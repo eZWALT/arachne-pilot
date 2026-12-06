@@ -11,7 +11,7 @@
 1. **The Models Resource is the single best game-rip source found so far**: 18 Pokémon games alone hold **5,692 model zips** (~10–15 GB est.), all direct-download zips behind a Cloudflare challenge that a logged-in-style browser session passes automatically. We downloaded the **entire Pokémon section** via an in-page relay (see recipe below).
 2. **The VG-Resource thread 25872 links to "PokéModels"** — a 14.64 GB MEGA folder (81 archives) of Random-Talking-Bush-quality rips covering BDSP, Legends Arceus, Let's Go, New Pokémon Snap, ORAS, Sun/Moon, **Sword/Shield, Scarlet/Violet, and Legends Z-A**. Full file list decrypted and catalogued (see §3). MEGA's anonymous transfer quota currently blocks bulk download (~5.5 h rolling window); retry later.
 3. **FortnitePorting is a TOOL, not an archive** — a C#/.NET desktop app (Windows) that extracts Fortnite `.pak` assets from a local Fortnite install (or On-Demand stream) and exports to Blender/Unreal/folder. 522 stars, active (updated 2026-11-30). The companion community is its Discord (discord.gg/fortniteporting). There is no bulk archive on the repo itself; community GDrive mirrors of `.pak` extractions float around Discord.
-4. **Walter's GDrive folder (1Z_lfZASvIwFbdsqVw6AiV7Sh8hO46wGu) is Marvel Rivals content** (Doctor Doom 2099, Black Panther: FBX + PSK/PSKX + PBR PNG textures). 15 files / 38 MB already banked at `s3://speridlabs-raw-datasets/arachne/marvel-rivals-gdrive/`.
+4. **Walter's GDrive folder (1Z_lfZASvIwFbdsqVw6AiV7Sh8hO46wGu) is Marvel Rivals content** (Doctor Doom 2099, Black Panther: FBX + PSK/PSKX + PBR PNG textures). 15 files / 38 MB already banked at `s3://speridlabs-raw-datasets/vorago/arachne/marvel-rivals-gdrive/`.
 5. **Volume estimate for The Models Resource overall:** ~540k sheets across all consoles (ESTIMATED from console page counts); the site hosts every Pokémon generation from Stadium 2 (N64) to Scarlet/Violet (Switch) plus anime/AAA titles (JoJo EoH, J-Stars, Persona 5, KH3, Bloodborne, DMC, TLOU — 29 models / 574.7 MB banked in the pilot).
 
 ---
@@ -63,8 +63,8 @@ Rip-quality varies by submitter but Pokémon sections are dominated by serious r
 - **License:** all rips are fan-made extractions of copyrighted game data — same legal posture Walter already accepted for this lane.
 
 ### What we banked
-- `s3://speridlabs-raw-datasets/arachne/models-resource/` — 29-model pilot (JoJo EoH, Persona 5, KH3, Bloodborne, CTR-NF, TLOU, DMC, J-Stars) + `manifest.json`.
-- `s3://speridlabs-raw-datasets/arachne/models-resource/pokemon/<console>/<game>/<id>__<name>.zip` — the full 18-game Pokémon harvest (this session; final count in the run report).
+- `s3://speridlabs-raw-datasets/vorago/arachne/models-resource/` — 29-model pilot (JoJo EoH, Persona 5, KH3, Bloodborne, CTR-NF, TLOU, DMC, J-Stars) + `manifest.json`.
+- `s3://speridlabs-raw-datasets/vorago/arachne/models-resource/pokemon/<console>/<game>/<id>__<name>.zip` — the full 18-game Pokémon harvest (this session; final count in the run report).
 
 ---
 
@@ -97,14 +97,14 @@ Rip-quality varies by submitter but Pokémon sections are dominated by serious r
 - **This fills every Models Resource gap**: Legends Arceus, Legends Z-A, BDSP, and higher-fidelity current-gen archives than the per-model zips.
 - **Download status:** MEGA anonymous transfer quota exhausted for this IP right now (41.6 MB of a rolling 6-hour window used; `rtt=1`, reset in ~5.5 h). One file (`SuMo-PlayerModels.zip`) was verified earlier via browser. **Plan:** retry the bulk fetch after quota reset — the crypto is solved (see `/tmp/mega_list_working.py` for the listing + key scheme; download = API `{'a':'g','p':handle,'g':1}` → storage URL → AES-CTR chunked decrypt).
 - **Effort:** ~1–2 h once quota resets (14.6 GB at ~10–20 MB/s). Difficulty **3/10** (pure HTTP + AES, no browser needed for listing; downloads may need browser-context fetch or quota patience).
-- **Target S3 path:** `s3://speridlabs-raw-datasets/arachne/mega-pokemon/` (folder mirrors file names).
+- **Target S3 path:** `s3://speridlabs-raw-datasets/vorago/arachne/mega-pokemon/` (folder mirrors file names).
 
 ## 4. Walter's Google Drive folder (Marvel Rivals)
 
 **URL:** https://drive.google.com/drive/u/0/folders/1Z_lfZASvIwFbdsqVw6AiV7Sh8hO46wGu
 
 - Despite being labeled "ripped Fortnite content", it is **Marvel Rivals** rips: Doctor Doom 2099 and Black Panther (season-0 characters).
-- **Banked (VERIFIED):** 15 files, 38 MB — `.fbx` + `.psk/.pskx` meshes and `_D/_N/_ORM/_E/_S` PBR textures at `s3://speridlabs-raw-datasets/arachne/marvel-rivals-gdrive/`.
+- **Banked (VERIFIED):** 15 files, 38 MB — `.fbx` + `.psk/.pskx` meshes and `_D/_N/_ORM/_E/_S` PBR textures at `s3://speridlabs-raw-datasets/vorago/arachne/marvel-rivals-gdrive/`.
 - Individual files fetch fine via `https://drive.google.com/uc?export=download&id=<FILE_ID>`; folder-level enumeration needs the web UI or API key.
 - **Effort:** done for this folder. Difficulty **2/10**.
 
@@ -135,7 +135,7 @@ Follows `ARCHITECTURE.md` conventions (Lane B "session-bound", spot-friendly sta
 ## Run report (this session)
 
 - **Pokémon games found on Models Resource:** 18 (table in §1).
-- **Models downloaded:** 5,692-task harvest of all 18 Pokémon games via in-page relay (progress reported separately; all files land in `downloads/models-resource-pokemon/pokemon/<console>/<game>/` and sync to `s3://speridlabs-raw-datasets/arachne/models-resource/pokemon/`).
+- **Models downloaded:** 5,692-task harvest of all 18 Pokémon games via in-page relay (progress reported separately; all files land in `downloads/models-resource-pokemon/pokemon/<console>/<game>/` and sync to `s3://speridlabs-raw-datasets/vorago/arachne/models-resource/pokemon/`).
 - **Other URLs:**
   - FortnitePorting = tool + Discord community, no bulk archive (§2).
   - Walter's GDrive = Marvel Rivals, 15 files banked at `arachne/marvel-rivals-gdrive/` (§4).

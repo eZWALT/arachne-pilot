@@ -1387,7 +1387,7 @@ export PATH explicitly in scripts run under it.
 
 **Pipeline**: blessed CF-passed tab (browser MCP) → worker v7 in localStorage
 (`__TMR7`) → 4-way concurrent zip fetch → local relay :8978 (launchd) →
-`aws s3 sync` every 10 min → `s3://speridlabs-raw-datasets/arachne/models-resource/<console>/<game>/asset_<id>.zip`,
+`aws s3 sync` every 10 min → `s3://speridlabs-raw-datasets/vorago/arachne/models-resource/<console>/<game>/asset_<id>.zip`,
 local cleanup of 1-day-old zips to protect Mac disk. Throughput: ~0.8
 assets/sec (~2,900/h) single tab, bandwidth-bound at ~4-5 MB/s home uplink.
 State resume: v7 imports v6 games list, keeps only >0-asset games as done,

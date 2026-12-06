@@ -2,7 +2,7 @@
 
 **Rule:** only sources where the FULL pipeline (enumerate → download → extract → textured render sanity-check) has been proven in the pilot. Game-ripping repositories first (they're pre-extracted community rips — no hacking/decompiling needed on our side), then marketplace lanes.
 
-**Total banked so far (local):** 7,873 Pokemon zips (10 GB) · 784 GMod items (128k files) · 35+ marketplace/rip sources sampled. S3: `s3://speridlabs-raw-datasets/arachne/` mirrors both Pokemon + GMod lanes (12,295+ objects and climbing).
+**Total banked so far (local):** 7,873 Pokemon zips (10 GB) · 784 GMod items (128k files) · 35+ marketplace/rip sources sampled. S3: `s3://speridlabs-raw-datasets/vorago/arachne/` mirrors both Pokemon + GMod lanes (12,295+ objects and climbing).
 
 ---
 

@@ -8,5 +8,5 @@ laptop incl. texture download + GLB build + render gate.
 - 1 gate flag: Mew (4c9dfbb5) delta 0.996 — geometry complete but likely
   double-counted overlay pass; verify before ingestion at scale
 - Charizard: 1.05M faces, 1 texture — heaviest
-- S3: s3://speridlabs-raw-datasets/arachne/sketchfab/shard1-pokemon/
+- S3: s3://speridlabs-raw-datasets/vorago/arachne/sketchfab/shard1-pokemon/
   (GLB + OBJ + textures + manifest per model; raw_buffers excluded)
