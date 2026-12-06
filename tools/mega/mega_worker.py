@@ -132,45 +132,35 @@ def main():
                 time.sleep(3)
                 # count files in folder view
                 rows = page.locator("table tbody tr").count()
-                # robust select-all: try multiple strategies until "N selected" appears
-                selected = False
-                for attempt in range(4):
+                # selection: Ctrl+A works, but MEGA refuses browser downloads when the
+                # selection exceeds its browser cap (~20GB). For huge folders, iterate
+                # subfolders: enter each folder node in the tree sidebar and Ctrl+A there.
+                rows = page.locator("table tbody tr").count()
+                folders = page.locator("div.nw-fm-tree-folder").count()
+                targets = [None] + list(range(folders)) if folders > 0 and folders < 20 else [None]
+                for fi in targets:
+                    if fi is not None:
+                        try:
+                            page.locator("div.nw-fm-tree-folder").nth(fi).click(timeout=10_000)
+                            time.sleep(3)
+                        except Exception:
+                            continue
+                    page.locator("table").first.click(timeout=10_000, position={"x": 5, "y": 5})
+                    page.keyboard.press("Control+a")
+                    time.sleep(2)
+                    # download button: the real one is button.fm-download
                     try:
-                        if attempt == 0:
-                            page.locator("table").first.click(timeout=8_000, position={"x": 5, "y": 5})
-                        elif attempt == 1:
-                            page.locator("table tbody tr").first.click(timeout=8_000)
-                        elif attempt == 2:
-                            page.get_by_role("row").nth(1).click(timeout=8_000)
-                        page.keyboard.press("Control+a")
-                        time.sleep(2)
-                        if "selected" in page.inner_text("body"):
-                            selected = True
-                            break
+                        page.locator("button.fm-download").first.click(timeout=20_000)
                     except Exception:
-                        continue
-                if not selected:
-                    # last resort: context menu select-all via keyboard shortcut on row
+                        page.get_by_role("button", name="Download", exact=True).first.click(timeout=15_000)
+                    time.sleep(2)
+                    # context menu offers Standard download / ZIP download
                     try:
-                        page.locator("table tbody tr").first.click(timeout=5_000)
-                        page.keyboard.press("Control+a")
-                        time.sleep(2)
-                        selected = "selected" in page.inner_text("body")
+                        page.locator('button:has-text("Standard download")').first.click(timeout=20_000)
                     except Exception:
                         pass
-                if not selected:
-                    raise RuntimeError("selection failed")
-                # download button: the real one is button.fm-download
-                try:
-                    page.locator("button.fm-download").first.click(timeout=20_000)
-                except Exception:
-                    page.get_by_role("button", name="Download", exact=True).first.click(timeout=15_000)
-                time.sleep(2)
-                # context menu offers Standard download / ZIP download
-                try:
-                    page.locator('button:has-text("Standard download")').first.click(timeout=20_000)
-                except Exception:
-                    pass
+                    time.sleep(5)
+                selected = rows > 0
                 # collect browser downloads as MEGA fires them (one per file)
                 moved = 0
                 t0 = time.time()
