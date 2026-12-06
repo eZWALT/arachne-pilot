@@ -117,12 +117,27 @@ class MegaFolder:
         res = self._api({"a": "f", "c": 1, "r": 1})
         return res.get("f", [])
 
+    @staticmethod
+    def _wrapped_for(k_field: str, owner: str) -> str:
+        """Extract the wrapped-key blob for OUR handle.
+
+        Node k format variants seen in the wild:
+          'handle:wrapped'                          (single)
+          'otherhandle:w1/ourhandle:w2'            (multi-share: pick ours)
+        """
+        parts = k_field.split("/")
+        for part in parts:
+            h, _, w = part.partition(":")
+            if h == owner:
+                return w
+        return parts[0].partition(":")[2]
+
     def files(self) -> list[dict]:
         by_id = {n["h"]: n for n in self.nodes}
         dirname: dict[str, str] = {}
         for n in self.nodes:
             if n.get("t") == 1:
-                kw = unwrap_key(n["k"].split(":", 1)[1], self.master)
+                kw = unwrap_key(self._wrapped_for(n["k"], self.handle), self.master)
                 if len(kw) < 8:
                     continue
                 fk = a32_to_str(tuple(kw[i] ^ kw[i + 4] for i in range(4)))
@@ -132,7 +147,7 @@ class MegaFolder:
         for n in self.nodes:
             if n.get("t") != 0:
                 continue
-            kw = unwrap_key(n["k"].split(":", 1)[1], self.master)
+            kw = unwrap_key(self._wrapped_for(n["k"], self.handle), self.master)
             if len(kw) < 8:
                 continue
             fk, iv = fold_file_key(kw)
