@@ -134,7 +134,14 @@ def main():
                             idle = 0
                         time.sleep(20)
                 print(f"    banked {moved} files -> {dest}", flush=True)
-                open(done_marker, "w").write("ok")
+                # integrity gate: only mark done when we banked at least the number of
+                # top-level rows (recursive folder downloads can exceed rows). Incomplete
+                # games (quota stalls) get retried on the next worker pass instead of
+                # being silently marked done.
+                if rows > 0 and moved < rows:
+                    print(f"    INCOMPLETE: {moved}/{rows} - will retry on next pass", flush=True)
+                else:
+                    open(done_marker, "w").write("ok")
                 # sync to S3 after each game
                 subprocess.run(["aws", "s3", "sync", "--only-show-errors", "--size-only",
                                  dest, f"{S3}/{game['game'].replace('/', '_')}/"],
