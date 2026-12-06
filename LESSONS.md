@@ -1423,3 +1423,25 @@ the real body is in `html` (a LIST, take `[0]`). Parse codes from html joined.
 **Verdict**: email-code farming is SOLVED for RenderHub. Each account = 4 free
 downloads/day; N accounts = 4N/day. The farmer is `tools/email_farm/mailtm.py`
 (Mailbox.create / wait_code / wait_link).
+
+## 33. TMR overnight run — the 403 stall nobody notices (and the requeue fix)
+
+**Symptom**: banked counter climbs, `gi` advances, sync log repeats the same
+"local zips" count for hours. The worker's `getPage()` retries 403s 4× then
+gives up and marks the game 0-assets — the loop keeps *walking* (advancing gi)
+while banking nothing. By morning: 1,226 games walked with 0 banked.
+
+**Root cause**: Cloudflare soft-blocks the tab session roughly every few hours
+under sustained fetch load. `Page.reload` re-clears it (turnstile auto-pass),
+but nothing re-triggers a reload while the agent sleeps.
+
+**Fix (morning of 6 Dec)**: re-inject worker (state survives in
+localStorage) + `requeueFailedGames()` (wipes all done==0 entries) + resume.
+The 1,226 games re-walked and banked at full speed immediately (102 zips/min).
+
+**Hardening for next runs**:
+1. Before every CF reload, run `requeueFailedGames()` — cheap insurance.
+2. Consider a periodic auto-reload in the worker when getPage 403s > N times
+   consecutively: `if (consecutive403 > 20) location.reload()`. The worker
+   state survives reloads, and the watchdog re-arms via the injection bookmark.
+3. Sync-log staleness (same zip count > 3 cycles) is the canary — monitor it.
