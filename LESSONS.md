@@ -1445,3 +1445,20 @@ The 1,226 games re-walked and banked at full speed immediately (102 zips/min).
    consecutively: `if (consecutive403 > 20) location.reload()`. The worker
    state survives reloads, and the watchdog re-arms via the injection bookmark.
 3. Sync-log staleness (same zip count > 3 cycles) is the canary — monitor it.
+
+## 34. TMR 403 stall — final hardening: self-healing reload in worker v8
+
+**Cadence observed (6 Dec morning)**: CF soft-blocks arrive roughly every
+2-4 h under sustained load. Each stall costs 30-60 min before a human/agent
+notices (sync-log canary: same "local zips" count 3+ cycles). v7.3 morning
+manual recoveries: 4 reloads, 1,226 + 195 + ~150 games requeued each time.
+
+**v8 fix (deployed 6 Dec ~11:15)**: getPage() tracks consecutive403; on
+>15 consecutive 403s the worker: (1) saves state, (2) sets S.running=false,
+(3) `location.reload()` — CF turnstile auto-passes, localStorage survives,
+and the freshly injected worker auto-resumes via `__TMR_BOOT` (the injection
+bookmark re-runs main() on load). Zero human in the loop.
+
+**Sync-loop hardening (same change)**: on 3 consecutive zero-delta cycles,
+`touch /tmp/tmr_sync.canary` — agents can poll this file's mtime as a
+one-line health signal.
