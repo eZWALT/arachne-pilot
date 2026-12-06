@@ -47,6 +47,7 @@ def main():
     print(f"shard {SHARD_I}/{SHARD_N}: {len(mine)} games (of {len(games)} 3D games)", flush=True)
 
     os.makedirs(DATA, exist_ok=True)
+    os.makedirs(DL_DIR, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(accept_downloads=True)
@@ -62,35 +63,76 @@ def main():
             url = game["mega"]
             print(f"[{gi+1}/{len(mine)}] {game['game']}: {url}", flush=True)
             try:
-                page.goto(url, wait_until="domcontentloaded")
-                # wait for the file list to render
-                page.wait_for_selector("table tr, .grid-table", timeout=45_000)
+                page.goto(url, wait_until="load", timeout=90_000)
+                # poll for the file list to render (up to 60s)
+                for _w in range(12):
+                    if page.locator("table").count() > 0:
+                        break
+                    time.sleep(5)
                 time.sleep(3)
                 # count files in folder view
                 rows = page.locator("table tbody tr").count()
-                # select all
-                page.keyboard.press("Control+a")
-                time.sleep(1)
-                # download button
-                page.get_by_role("button", name="Download", exact=True).first.click()
-                time.sleep(1)
-                page.get_by_role("button", name="Standard download").click()
-                # wait for completion: title stops showing ↓ and Completed == rows
-                t0 = time.time()
-                while time.time() - t0 < 3600:
-                    title = page.title()
-                    if "↓" not in title:
-                        time.sleep(5)
-                        if "↓" not in page.title():
+                # robust select-all: try multiple strategies until "N selected" appears
+                selected = False
+                for attempt in range(4):
+                    try:
+                        if attempt == 0:
+                            page.locator("table").first.click(timeout=8_000, position={"x": 5, "y": 5})
+                        elif attempt == 1:
+                            page.locator("table tbody tr").first.click(timeout=8_000)
+                        elif attempt == 2:
+                            page.get_by_role("row").nth(1).click(timeout=8_000)
+                        page.keyboard.press("Control+a")
+                        time.sleep(2)
+                        if "selected" in page.inner_text("body"):
+                            selected = True
                             break
-                    time.sleep(10)
-                # move downloaded files
+                    except Exception:
+                        continue
+                if not selected:
+                    # last resort: context menu select-all via keyboard shortcut on row
+                    try:
+                        page.locator("table tbody tr").first.click(timeout=5_000)
+                        page.keyboard.press("Control+a")
+                        time.sleep(2)
+                        selected = "selected" in page.inner_text("body")
+                    except Exception:
+                        pass
+                if not selected:
+                    raise RuntimeError("selection failed")
+                # download button: the real one is button.fm-download
+                try:
+                    page.locator("button.fm-download").first.click(timeout=20_000)
+                except Exception:
+                    page.get_by_role("button", name="Download", exact=True).first.click(timeout=15_000)
+                time.sleep(2)
+                # context menu offers Standard download / ZIP download
+                try:
+                    page.locator('button:has-text("Standard download")').first.click(timeout=20_000)
+                except Exception:
+                    pass
+                # collect browser downloads as MEGA fires them (one per file)
                 moved = 0
-                for fn in os.listdir(DL_DIR):
-                    src = os.path.join(DL_DIR, fn)
-                    if os.path.isfile(src) and not fn.startswith("."):
-                        shutil.move(src, os.path.join(dest, fn))
-                        moved += 1
+                t0 = time.time()
+                idle = 0
+                while time.time() - t0 < 7200 and idle < 6:
+                    try:
+                        with page.expect_download(timeout=30_000) as dl_info:
+                            pass  # no new click; MEGA fires downloads as transfers complete
+                        dl = dl_info.value
+                        fn = dl.suggested_filename
+                        target = os.path.join(dest, fn)
+                        dl.save_as(target)
+                        if os.path.getsize(target) > 0:
+                            moved += 1
+                            idle = 0
+                            print(f"      + {fn} ({os.path.getsize(target):,})", flush=True)
+                    except Exception:
+                        idle += 1
+                        # check if transfers still active
+                        if "↓" in page.title():
+                            idle = 0
+                        time.sleep(20)
                 print(f"    banked {moved} files -> {dest}", flush=True)
                 open(done_marker, "w").write("ok")
                 # sync to S3 after each game
