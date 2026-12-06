@@ -1,11 +1,11 @@
 #!/bin/bash
 # Continuous S3 sync for models-resource-all downloads.
-# Runs every 10 min: local downloads -> s3://speridlabs-raw-datasets/arachne/models-resource/
+# Runs every 10 min: local downloads -> s3://speridlabs-raw-datasets/vorago/arachne/models-resource/
 set -u
 export AWS_PROFILE=ai
 export PATH="/Users/ezwalt/homebrew/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 SRC="/Users/ezwalt/SPERIDLABS/ludorum-pb-monitor/arachne-hack-pilot/downloads/models-resource-all"
-DST="s3://speridlabs-raw-datasets/arachne/models-resource"
+DST="s3://speridlabs-raw-datasets/vorago/arachne/models-resource"
 
 mkdir -p "$SRC"
 echo "$(date -u +%FT%TZ) sync loop start" >> /tmp/tmr_sync.log

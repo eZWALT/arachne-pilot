@@ -97,6 +97,6 @@ for q in QUERIES:
 print(f"done {banked}")
 EOF
 
-aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/arachne/blenderkit/" || true
+aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/vorago/arachne/blenderkit/" || true
 find "$DEST" -name '*.blend' -mtime +3 -delete 2>/dev/null || true
 echo "blenderkit lane COMPLETE"

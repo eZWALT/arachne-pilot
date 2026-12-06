@@ -114,6 +114,6 @@ for q in queries:
 print(f"done {banked}")
 EOF
 
-aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/arachne/fab/" || true
+aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/vorago/arachne/fab/" || true
 find "$DEST" -type f -not -name '_state.jsonl' -mtime +3 -delete 2>/dev/null || true
 echo "fab lane COMPLETE"

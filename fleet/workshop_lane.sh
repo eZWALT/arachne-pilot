@@ -15,11 +15,11 @@ while true; do
     break
   fi
   # push to S3
-  aws s3 sync --only-show-errors --size-only "$DEST/extracted/" "s3://speridlabs-raw-datasets/arachne/${PREFIX}/" || true
+  aws s3 sync --only-show-errors --size-only "$DEST/extracted/" "s3://speridlabs-raw-datasets/vorago/arachne/${PREFIX}/" || true
   # prune synced local files (S3 is the store of record)
   find "$DEST/extracted" -type f -mtime +1 -delete 2>/dev/null || true
   find "$DEST/extracted" -type d -empty -delete 2>/dev/null || true
   sleep 300
 done
-aws s3 sync --only-show-errors --size-only "$DEST/extracted/" "s3://speridlabs-raw-datasets/arachne/${PREFIX}/" || true
+aws s3 sync --only-show-errors --size-only "$DEST/extracted/" "s3://speridlabs-raw-datasets/vorago/arachne/${PREFIX}/" || true
 echo "$(date -u +%H:%M:%S) workshop lane $APPID COMPLETE"

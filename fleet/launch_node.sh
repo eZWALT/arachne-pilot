@@ -5,7 +5,7 @@
 set -euo pipefail
 NAME="$1"; LANE="$2"; shift 2
 PROFILE=ai; REGION=us-east-2; AMI=ami-0a4a53369c20b0ccf
-S3BASE="s3://speridlabs-raw-datasets/arachne"
+S3BASE="s3://speridlabs-raw-datasets/vorago/arachne"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 case "$LANE" in

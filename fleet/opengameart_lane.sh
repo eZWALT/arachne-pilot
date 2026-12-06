@@ -65,6 +65,6 @@ for page in range(0, 210):
 print(f"done {banked}")
 EOF
 
-aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/arachne/opengameart/" || true
+aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/vorago/arachne/opengameart/" || true
 find "$DEST" \( -name '*.zip' -o -name '*.blend' \) -mtime +3 -delete 2>/dev/null || true
 echo "opengameart lane COMPLETE"

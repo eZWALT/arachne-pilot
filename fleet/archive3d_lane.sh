@@ -40,6 +40,6 @@ for page in range(start, end + 1):
 print(f"done {banked}")
 EOF
 
-aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/arachne/archive3d/" || true
+aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/vorago/arachne/archive3d/" || true
 find "$DEST" -name '*.zip' -mtime +3 -delete 2>/dev/null || true
 echo "archive3d lane COMPLETE"

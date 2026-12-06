@@ -14,7 +14,7 @@ while true; do
     timeout 3600 .venv-arachne/bin/python tools/mega/mega_fetch.py get "$URL" "$DEST" || true
   done
   # push to S3 via instance role (region pinned)
-  aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/arachne/${PREFIX}/" || true
+  aws s3 sync --only-show-errors --size-only "$DEST" "s3://speridlabs-raw-datasets/vorago/arachne/${PREFIX}/" || true
   n=$(find "$DEST" -name '*.zip' | wc -l)
   echo "$(date -u +%H:%M:%S) mega lane: $n zips banked"
   # prune synced files weekly-ish: keep last 3 days
