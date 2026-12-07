@@ -312,6 +312,28 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     return manifest
 
 
+def s3_done(uid: str) -> bool:
+    """True if the model's .done marker is already in S3 (banked on any box)."""
+    try:
+        import boto3  # boxes have it; mac may not — fall back to HTTP HEAD
+        cli = boto3.client("s3", region_name="us-east-2")
+        cli.head_object(Bucket="speridlabs-raw-datasets",
+                        Key=f"vorago/arachne/sketchfab/{uid}/.done")
+        return True
+    except ImportError:
+        req = urllib.request.Request(
+            "https://speridlabs-raw-datasets.s3.us-east-2.amazonaws.com/"
+            f"vorago/arachne/sketchfab/{uid}/.done",
+            method="HEAD")
+        try:
+            urllib.request.urlopen(req, timeout=10)
+            return True
+        except Exception:
+            return False
+    except Exception:
+        return False
+
+
 def search_models(query: str, max_n: int):
     out, cursor = [], None
     while len(out) < max_n:
@@ -358,7 +380,7 @@ def main():
         for m in models:
             # skip models already banked on a previous cycle/box (lane reruns):
             done_flag = os.path.join(a.out, m["uid"], ".done")
-            if os.path.exists(done_flag):
+            if os.path.exists(done_flag) or s3_done(m["uid"]):
                 continue
             try:
                 r = harvest_model(m["uid"], a.out, m)
