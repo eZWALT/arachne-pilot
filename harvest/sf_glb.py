@@ -902,6 +902,10 @@ def main_argv(argv=None):
     # not participate in the material-count alignment below
     face_ranges = [(s, e) for (s, e) in face_ranges if e > s]
     mat_map = embed_materials(a.uid)
+    import os as _os
+    if _os.environ.get("SF_DEBUG_MATS"):
+        print(f"[sf_glb] uid={a.uid[:8]} mat_map={len(mat_map)} "
+              f"mats={list(mat_map.keys())[:6]}", flush=True)
     # Material binding, in priority order:
     #   1. URL captured at texImage2D (works for plain JPEG/PNG textures).
     #   2. Pixel-signature match (KTX2-transcoded textures have no URL at
@@ -917,7 +921,9 @@ def main_argv(argv=None):
     for i, (u, tp) in enumerate(zip(submesh_urls, submesh_tpix)):
         if u:
             # URL like .../textures/<dir>/<uid>.<fmt>?...
-            mu = re.search(r"([a-f0-9]{32})", u)
+            # match the TEXTURE-DIR uid specifically (/textures/<dir-uid>/<file>.<fmt>)
+            # — NOT the first 32-hex in the URL (that's the model uid)
+            mu = re.search(r"/textures/([a-f0-9]{32})/", u)
             if mu and mu.group(1) in url_mats:
                 submesh_mats[i] = url_mats[mu.group(1)]
     if any(v is None for v in submesh_mats) and any(
@@ -927,9 +933,36 @@ def main_argv(argv=None):
     if all(v is None for v in submesh_mats):
         submesh_mats = (mat_names[:len(face_ranges)] if face_ranges
                         and len(mat_names) == len(face_ranges) else None)
+    # Fallback 4 (compositor order): some models bind ALL textures to small
+    # quad passes (texUrl lives on count=6 draws, never on geometry draws).
+    # The quad binds happen in material order, so map the k-th DISTINCT
+    # texture-bind to the k-th submesh in scene order. Imperfect but far
+    # better than shipping geometry-only GLBs.
+    if (submesh_mats is None or all(v is None for v in submesh_mats)) \
+            and face_ranges and mat_names:
+        bind_order = []          # material names in first-bind order
+        seen_tex = set()
+        for g in (m.get("draws") or []):
+            u = g.get("texUrl")
+            if not u:
+                continue
+            mu = re.search(r"/textures/([a-f0-9]{32})/", u)
+            if not mu or mu.group(1) in seen_tex:
+                continue
+            seen_tex.add(mu.group(1))
+            mname = url_mats.get(mu.group(1))
+            if mname and mname not in bind_order:
+                bind_order.append(mname)
+        if bind_order:
+            submesh_mats = [bind_order[i % len(bind_order)]
+                            for i in range(len(face_ranges))]
     # drop Nones by falling back to first material for unmatched submeshes
     if submesh_mats and mat_names:
         submesh_mats = [v or mat_names[0] for v in submesh_mats]
+    if _os.environ.get("SF_DEBUG_MATS"):
+        n_img_dirs = len(os.listdir(a.tex)) if os.path.isdir(a.tex) else 0
+        print(f"[sf_glb] submesh_mats={submesh_mats[:6] if submesh_mats else None} "
+              f"face_ranges={len(face_ranges)} tex_files={n_img_dirs}", flush=True)
     build_glb(verts, uvs, faces, a.tex, mat_map, a.out,
               face_ranges=face_ranges, submesh_mats=submesh_mats)
     return a.out
