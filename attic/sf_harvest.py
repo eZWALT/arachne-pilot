@@ -58,6 +58,22 @@ CHROME = os.environ.get(
 #   SF_EXTRA_ARGS=--use-gl=angle,--use-angle=swiftshader
 EXTRA_ARGS = [a for a in os.environ.get("SF_EXTRA_ARGS", "").split(",") if a]
 
+# WebGL renderer spoof (SF_SPOOF_GPU=1): masks SwiftShader as a discrete GPU.
+GPU_SPOOF = r"""
+(() => {
+  const fake = 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 Direct3D11 vs_5_1 ps_5_1, D3D11)';
+  for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+    const orig = proto.getParameter;
+    proto.getParameter = function(p) {
+      const dbg = this.getExtension('WEBGL_debug_renderer_info');
+      if (dbg && p === dbg.UNMASKED_RENDERER_WEBGL) return fake;
+      if (dbg && p === dbg.UNMASKED_VENDOR_WEBGL) return 'Google Inc. (NVIDIA)';
+      return orig.call(this, p);
+    };
+  }
+})()
+"""
+
 # Hooks both WebGL1 and WebGL2 prototypes.
 #
 # THE KEY IDEA: do not guess. Tag every WebGLBuffer with a gid on bindBuffer,
@@ -767,6 +783,10 @@ def harvest(url, out, headless, max_wait, w, h):
                 {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
         ws.send("Page.bringToFront")
         ws.send("Page.addScriptToEvaluateOnNewDocument", {"source": HOOK})
+        if os.environ.get("SF_SPOOF_GPU"):
+            # Hide SwiftShader/software renderer from pages that gate on GPU class
+            # (Sketchfab viewer refuses software GL on some builds).
+            ws.send("Page.addScriptToEvaluateOnNewDocument", {"source": GPU_SPOOF})
         ws.send("Page.navigate", {"url": url})
 
         # ---- wait for the viewer to actually start, then for buffers ----------
