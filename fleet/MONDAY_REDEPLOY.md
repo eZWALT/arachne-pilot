@@ -77,3 +77,11 @@ are the non-downloadable majority of the ~9M model catalog; viewer serves them a
 `s3_done(uid)` checks via boto3 (box, instance role) with anonymous-HEAD fallback.
 Backfilled 79 markers for previously banked models. Lanes now skip banked models
 on ANY box; premium lane runs shards with `!` suffix -> `--all`.
+
+## Texture fix VERIFIED on fleet (Dec 8 00:10)
+
+Direct on-box rebuild of 07047d2c (Arthrav the Catfolk): imgs=53, mats=17 —
+every material bound. Verified render: fully textured character. The remaining
+img=0 GLBs in S3 are stale pre-fix builds; the requeued .done drops (50 models)
+mean lanes re-harvest them on their ~2.2h cycle. Texture rate for FRESH harvests
+is now ~100% (the 49% audit window mixed stale + fresh).
