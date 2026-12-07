@@ -54,6 +54,10 @@ CHROME = os.environ.get(
     "SF_CHROME",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
+# Optional extra chrome flags (comma-separated), e.g. GL backends on Linux:
+#   SF_EXTRA_ARGS=--use-gl=angle,--use-angle=swiftshader
+EXTRA_ARGS = [a for a in os.environ.get("SF_EXTRA_ARGS", "").split(",") if a]
+
 # Hooks both WebGL1 and WebGL2 prototypes.
 #
 # THE KEY IDEA: do not guess. Tag every WebGLBuffer with a gid on bindBuffer,
@@ -718,6 +722,7 @@ def harvest(url, out, headless, max_wait, w, h):
     ]
     if os.geteuid() == 0:            # chrome refuses to run as root without this
         args.append("--no-sandbox")
+    args.extend(EXTRA_ARGS)
     args.append("--headless=new" if headless else "--start-maximized")
     args.append("about:blank")
 
