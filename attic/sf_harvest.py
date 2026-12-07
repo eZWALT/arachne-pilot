@@ -713,8 +713,11 @@ def harvest(url, out, headless, max_wait, w, h):
         "--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling",
         "--autoplay-policy=no-user-gesture-required",
         "--disable-component-update", "--mute-audio",
-        "--use-angle=metal",
+        # macOS-only ANGLE backend; crashes Linux chrome.
+        *(["--use-angle=metal"] if sys.platform == "darwin" else []),
     ]
+    if os.geteuid() == 0:            # chrome refuses to run as root without this
+        args.append("--no-sandbox")
     args.append("--headless=new" if headless else "--start-maximized")
     args.append("about:blank")
 
