@@ -127,9 +127,15 @@ def harvest_geometry(uid: str, workdir: str, wall_cap: int = 120) -> str | None:
     cmd = [sys.executable, os.path.join(ATTIC, "sf_harvest.py"),
            "--url", f"https://sketchfab.com/models/{uid}/embed",
            "--out", workdir, "--headless", "--wall-cap", str(wall_cap)]
+    env = dict(os.environ)
+    if sys.platform != "darwin":
+        # Linux fleet: SwiftShader needs explicit opt-in (chrome >= 158) and the
+        # Sketchfab viewer gates on GPU class — spoof a discrete GPU renderer.
+        env.setdefault("SF_EXTRA_ARGS", "--enable-unsafe-swiftshader")
+        env.setdefault("SF_SPOOF_GPU", "1")
     try:
         r = subprocess.run(cmd, capture_output=True, timeout=wall_cap + 60,
-                           text=True)
+                           text=True, env=env)
         if r.returncode != 0:
             return None
     except Exception:
