@@ -95,6 +95,10 @@ def main():
         enq = 0
         # single walk over the whole tree (cheap: local fs)
         for root, _dirs, files in os.walk(DATA):
+            if ".staging" in _dirs:
+                _dirs.remove(".staging")   # sf_full builds models here; publish
+            if ".staging" in root:          # is atomic — never upload partial dirs
+                continue
             for fn in files:
                 if fn.endswith(SKIP_SUFFIX):
                     continue

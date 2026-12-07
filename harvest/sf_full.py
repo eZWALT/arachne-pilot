@@ -35,6 +35,7 @@ import json
 import os
 import re
 import subprocess
+import shutil
 import sys
 import tempfile
 import time
@@ -212,29 +213,37 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     out = os.path.join(out_root, uid)
     os.makedirs(out, exist_ok=True)
 
+    # STAGING: out_root is watched by lean_uploader (deletes files <20s after
+    # first sight). Geometry capture takes minutes, so textures downloaded
+    # early would be uploaded+deleted BEFORE the GLB build reads them ->
+    # geometry-only GLBs (the img=0 S3 bug). Build everything in a staging
+    # dir the uploader ignores (.staging*), then atomically move into place.
+    stage = os.path.join(out_root, ".staging", uid)
+    os.makedirs(stage, exist_ok=True)
+
     # initialization: glb_error may be unset if geometry harvest failed
     glb_error = "no-geometry"
 
     # textures first (cheap, parallel, no browser)
     html, per_dir = embed_texture_urls(uid)
-    tex_manifest = download_textures(per_dir, os.path.join(out, "textures"))
+    tex_manifest = download_textures(per_dir, os.path.join(stage, "textures"))
 
     # geometry via WebGL
-    gdir = os.path.join(out, "raw_buffers")
+    gdir = os.path.join(stage, "raw_buffers")
     obj = harvest_geometry(uid, gdir)
     nv = nf = 0
     if obj:
         nv, nf = obj_counts(obj)
-        os.replace(obj, os.path.join(out, "geometry.obj"))
+        os.replace(obj, os.path.join(stage, "geometry.obj"))
         # textured GLB (positions + UVs + albedo) straight from the capture.
         # Must run BEFORE the buffer cleanup below — it reads buf_*.bin.
         try:
             sys.path.insert(0, HERE)
             import sf_glb
-            glb = os.path.join(out, "textured.glb")
+            glb = os.path.join(stage, "textured.glb")
             sf_glb.main_argv([
                 "--dir", gdir, "--uid", uid,
-                "--tex", os.path.join(out, "textures"), "--out", glb])
+                "--tex", os.path.join(stage, "textures"), "--out", glb])
         except (Exception, SystemExit) as e:  # GLB is best-effort; OBJ is the fallback
             glb_error = f"{type(e).__name__}: {e}"
             print(f"[{uid}] GLB build failed: {glb_error}", flush=True)
@@ -256,7 +265,7 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     glb_counts = (0, 0)
     if not glb_error:
         try:
-            glb_path = os.path.join(out, "textured.glb")
+            glb_path = os.path.join(stage, "textured.glb")
             if os.path.exists(glb_path):
                 import struct as _s
                 import json as _j
@@ -286,7 +295,7 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     vgate = {"rendered": False, "reason": glb_error or "no-glb"}
     if obj and not glb_error:
         try:
-            vgate = visual_gate(os.path.join(out, "textured.glb"))
+            vgate = visual_gate(os.path.join(stage, "textured.glb"))
         except Exception as e:
             vgate = {"rendered": False, "reason": f"{type(e).__name__}: {e}"}
 
@@ -306,9 +315,21 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
         "textures": tex_manifest,
         "elapsed_s": round(time.time() - t0, 1),
     }
-    json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"),
+    json.dump(manifest, open(os.path.join(stage, "manifest.json"), "w"),
               indent=1)
-    open(os.path.join(out, ".done"), "w").write(f"{time.time():.0f}\n")
+    open(os.path.join(stage, ".done"), "w").write(f"{time.time():.0f}\n")
+
+    # PUBLISH: atomically move the finished model dir into the watched tree.
+    # The uploader then uploads a COMPLETE set (GLB + textures + manifest)
+    # that can never race the GLB build.
+    if os.path.exists(out):
+        # prior attempt present (re-harvest): clear it, then replace
+        shutil.rmtree(out, ignore_errors=True)
+    os.replace(stage, out)
+    try:
+        os.removedirs(os.path.dirname(stage))  # .staging/<uid> -> .staging
+    except OSError:
+        pass
     return manifest
 
 
