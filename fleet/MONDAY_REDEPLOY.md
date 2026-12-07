@@ -35,3 +35,21 @@
 - Errors: transient FileNotFound (harvester pruning mid-queue); zero stranded files.
 - Watchdog v7: watches mega workers + lean_uploader, pauses lanes <60G free disk.
 - fleet-6 drained to ~0 local; steady state = near-zero footprint, S3 store of record.
+
+## Sketchfab fleet lanes (Dec 7 evening) — WORKING ON LINUX
+
+**Root cause chain for viewer stalls on EC2 (pct stuck 0%):**
+1. Chrome 158+ needs `--enable-unsafe-swiftshader` for software WebGL (deprecated auto-fallback).
+2. Sketchfab viewer gates on the WebGL renderer string — SwiftShader gets silently
+   rejected (no iframe mount, canvas stays 300x150). Fix: `SF_SPOOF_GPU=1`
+   (masks UNMASKED_RENDERER_WEBGL as an RTX 4090 via Page.addScriptToEvaluateOnNewDocument).
+3. Chrome path: `sf_harvest.py` now auto-detects `/usr/bin/google-chrome` on Linux.
+
+`harvest/sf_full.py` sets both automatically on non-darwin, so fleet lanes need no env:
+- lane runner: `/tmp/sf_lane_loop.sh <shard1> <shard2> ...` (loops 200-model batches forever)
+- output: `/opt/arachne/data/sketchfab/<uid>/{textures,geometry.obj,textured.glb,manifest.json,.done}`
+- uploader v4 ships to `vorago/arachne/sketchfab/<uid>/...` and deletes local
+- skip: `.done` flag prevents re-harvest across cycles/boxes
+
+**Verified on box:** gate=0.0 exact face counts, ~25-45s/model, disk bounded <400 MB.
+**Verified in S3:** armored crab (15,377 faces) + catfolk GLBs render clean in Blender.
