@@ -28,3 +28,10 @@
 ## ARM box note
 - i-0b28af6c8a876e7e2 (idol-v1-1-viewer, t4g): deployed OK but SSM agent wedged after
   a pkill; not used for now.
+
+## Afternoon hardening (Dec 7)
+- lean_uploader.py v4: persistent boto3 6-thread pool, upload->delete streaming.
+  ~5k files/min at <45% of one core (nice 19). Replaces sync storms + per-file CLI.
+- Errors: transient FileNotFound (harvester pruning mid-queue); zero stranded files.
+- Watchdog v7: watches mega workers + lean_uploader, pauses lanes <60G free disk.
+- fleet-6 drained to ~0 local; steady state = near-zero footprint, S3 store of record.
