@@ -50,7 +50,9 @@ import tempfile
 import time
 import urllib.request
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME = os.environ.get(
+    "SF_CHROME",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
 # Hooks both WebGL1 and WebGL2 prototypes.
 #
