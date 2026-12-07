@@ -334,16 +334,21 @@ def s3_done(uid: str) -> bool:
         return False
 
 
-def search_models(query: str, max_n: int):
+def search_models(query: str, max_n: int, downloadable_only: bool = True):
+    """Search models. downloadable_only=False includes premium/store models —
+    the WebGL viewer harvest path gets those too (verified 2026-12-07:
+    store model 29c76ea2 harvested with full textures)."""
     out, cursor = [], None
     while len(out) < max_n:
         url = (f"{API}/search?type=models&q={urllib.parse.quote(query)}"
-               f"&downloadable=true&count=24")
+               f"&count=24")
+        if downloadable_only:
+            url += "&downloadable=true"
         if cursor:
             url += f"&cursor={cursor}"
         d = http_json(url)
         out.extend([r for r in d.get("results", [])
-                    if r.get("isDownloadable")])
+                    if r.get("isDownloadable") or not downloadable_only])
         cursor = (d.get("cursors") or {}).get("next")
         if not cursor:
             break
@@ -358,6 +363,8 @@ def main():
     g.add_argument("--uid", help="model uid")
     g.add_argument("--search", help="search term; harvest top N")
     ap.add_argument("--max", type=int, default=5)
+    ap.add_argument("--all", action="store_true",
+                    help="include premium/store (non-downloadable) models")
     ap.add_argument("--out", default=os.path.join(ROOT, "assets",
                                                  "05-sketchfab", "full"))
     a = ap.parse_args()
@@ -375,7 +382,7 @@ def main():
         m = harvest_model(a.uid, a.out)
         print(json.dumps(m, indent=1, default=str)[:400])
     else:
-        models = search_models(a.search, a.max)
+        models = search_models(a.search, a.max, downloadable_only=not a.all)
         print(f"harvesting {len(models)} models for q={a.search!r}")
         for m in models:
             # skip models already banked on a previous cycle/box (lane reruns):
