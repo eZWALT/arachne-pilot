@@ -663,8 +663,13 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
 
     def material_for(mname):
         ch = mat_map.get(mname) or {}
-        base = png_bytes(load_file_png(ch.get("AlbedoPBR")))
-        normal = png_bytes(load_file_png(ch.get("NormalMap")), "normal")
+        # albedo channel: PBR materials use AlbedoPBR; older/basic materials
+        # use DiffuseColor (e.g. Peach Castle a21cffbe: img=0 until this)
+        albedo = ch.get("AlbedoPBR") or ch.get("DiffuseColor") \
+            or ch.get("BaseColorMap")
+        base = png_bytes(load_file_png(albedo))
+        normal = png_bytes(load_file_png(
+            ch.get("NormalMap") or ch.get("BumpMap")), "normal")
         # glTF metallicRoughness: G=roughness, B=metallic (two separate
         # Sketchfab channels merged into one packed texture)
         mr = None
