@@ -53,3 +53,27 @@
 
 **Verified on box:** gate=0.0 exact face counts, ~25-45s/model, disk bounded <400 MB.
 **Verified in S3:** armored crab (15,377 faces) + catfolk GLBs render clean in Blender.
+
+## Night session Dec 7 23:00+ — texture binding + premium models
+
+**Bug 1 (doubled S3 prefixes):** uploader `s3_key()` kept the local top dir in the
+key -> `sketchfab/sketchfab/<uid>/...`. Fixed: s3_key strips the top dir and maps
+via PREFIX_MAP. All 3 boxes redeployed; nested prefix merged into main + deleted.
+
+**Bug 2 (img=0 GLBs, 34/51 models):** two-part texture-binding failure in sf_glb:
+1. URL regex `([a-f0-9]{32})` grabbed the MODEL uid (first in URL) instead of the
+   texture-dir uid -> zero matches. Fixed: `/textures/([a-f0-9]{32})/`.
+2. Some models (Minecraft armor class) bind ALL textures to count=6 quad draws
+   (compositor passes); geometry draws carry no texUrl at all. New fallback 4:
+   "compositor order" - map the k-th DISTINCT first-bind texture to the k-th submesh.
+   Result: 87f25e57 went imgs 0 -> 23 (7 materials, fully textured render).
+   
+**Premium/store models:** verified harvestable end-to-end via the public viewer
+(store model 29c76ea2: 19,792 faces, 3 textures, 2 materials, clean render).
+sf_full now takes `--all` (search without downloadable filter). Pool: store models
+are the non-downloadable majority of the ~9M model catalog; viewer serves them all.
+
+**.done skip across boxes:** uploader ships dotfiles -> `.done` markers in S3;
+`s3_done(uid)` checks via boto3 (box, instance role) with anonymous-HEAD fallback.
+Backfilled 79 markers for previously banked models. Lanes now skip banked models
+on ANY box; premium lane runs shards with `!` suffix -> `--all`.
