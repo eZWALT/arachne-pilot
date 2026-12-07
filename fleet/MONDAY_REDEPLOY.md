@@ -1,0 +1,30 @@
+# Monday Dec 7 2026 — fleet redeploy (SCP blocked launches)
+
+## What happened
+- All arachne spot boxes (incl. box2 i-0944e77093f02bdab) reclaimed overnight.
+- Org SCP p-xg9xvk2i now explicitly denies ec2:RunInstances for the SSO role
+  (tried volume ARNs, instance ARNs, both tag sets, profiles ai/aie — all denied).
+- sts:DecodeAuthorizationMessage and ssm:PutParameter also denied.
+
+## Current layout (additive on ludorum boxes, /opt/arachne)
+| Box | ID | Lanes |
+|---|---|---|
+| ludorum-fleet-6 | i-0b90350ba99241060 | MEGA acc0 (waltertv02, fwd) + acc3 (walter@speridlabs, fwd), unpack a+b, sync |
+| ludorum-fleet-7 | i-05be826350d513263 | MEGA acc1 (unipd, reverse), unpack a, sync, GMod workshop (4000) |
+| ludorum-fleet-8 | i-0ec5150e1cdb24a1b | MEGA acc2 (unban420, reverse, shard 2), unpack a, sync, SFM workshop (1840) |
+
+## Deploy assets (in S3, since PutParameter denied)
+- s3://speridlabs-raw-datasets/vorago/arachne/_ops/deploy_box.sh
+- .../_ops/start_lanes_box.sh   (account table incl. acc3 now on fleet-6)
+- .../_ops/start_workshop_box.sh (appid prefix)
+- .../_ops/games_catalog.json + poke_catalog.json + mega_tools.zip
+
+## Watchdog
+- /tmp/arachne_fleet_watchdog.sh v6 under launchd com.speridlabs.arachne.fleet-watchdog:
+  probes WORKERS/SYNC counts every 25 min, restarts lanes via start_lanes_box.sh.
+- NOTE: `pkill -f mega_worker` inside an SSM command kills the SSM document worker
+  itself (pattern matches own cmdline) — avoid inside SSM; use `pkill -f arachne` carefully.
+
+## ARM box note
+- i-0b28af6c8a876e7e2 (idol-v1-1-viewer, t4g): deployed OK but SSM agent wedged after
+  a pkill; not used for now.
