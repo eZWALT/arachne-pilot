@@ -50,9 +50,18 @@ import tempfile
 import time
 import urllib.request
 
-CHROME = os.environ.get(
-    "SF_CHROME",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+# Chrome binary: env override > platform default (auto-detect common Linux paths
+# so fleet workers don't need SF_CHROME set).
+if sys.platform == "darwin":
+    _CHROME_DEFAULT = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+else:
+    _CHROME_DEFAULT = next(
+        (p for p in ("/usr/bin/google-chrome",
+                     "/usr/bin/google-chrome-stable",
+                     "/usr/bin/chromium-browser",
+                     "/usr/bin/chromium")
+         if os.path.exists(p)), "google-chrome")
+CHROME = os.environ.get("SF_CHROME", "") or _CHROME_DEFAULT
 
 # Optional extra chrome flags (comma-separated), e.g. GL backends on Linux:
 #   SF_EXTRA_ARGS=--use-gl=angle,--use-angle=swiftshader
