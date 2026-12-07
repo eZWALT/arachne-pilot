@@ -308,6 +308,7 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     }
     json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"),
               indent=1)
+    open(os.path.join(out, ".done"), "w").write(f"{time.time():.0f}\n")
     return manifest
 
 
@@ -355,6 +356,10 @@ def main():
         models = search_models(a.search, a.max)
         print(f"harvesting {len(models)} models for q={a.search!r}")
         for m in models:
+            # skip models already banked on a previous cycle/box (lane reruns):
+            done_flag = os.path.join(a.out, m["uid"], ".done")
+            if os.path.exists(done_flag):
+                continue
             try:
                 r = harvest_model(m["uid"], a.out, m)
                 print(f"  {m['uid'][:8]} {m.get('name','')[:36]:38s} "
