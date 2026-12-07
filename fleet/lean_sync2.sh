@@ -9,7 +9,7 @@ while true; do
   for D in /opt/arachne/data/*/; do
     N=$(basename "$D")
     P=${PREFIX[$N]:-$N}
-    aws s3 sync --only-show-errors --size-only "$D" "s3://speridlabs-raw-datasets/vorago/arachne/${P}/" 2>/dev/null
+    aws s3 sync --only-show-errors --size-only --exclude ".staging/*" "$D" "s3://speridlabs-raw-datasets/vorago/arachne/${P}/" 2>/dev/null
   done
   # prune .done games (raw zips already in S3 via worker + sync above)
   for G in /opt/arachne/data/adams-archive/*/; do
