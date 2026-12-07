@@ -34,9 +34,17 @@ stats_lock = threading.Lock()
 
 
 def s3_key(rel: str) -> str:
-    top = rel.split("/", 1)[0]
+    """Map local rel path -> canonical S3 key, STRIPPING the local top dir.
+
+    e.g. workshop_4000/<id>/a.vtf -> vorago/arachne/gmod-workshop/<id>/a.vtf
+         sketchfab/<uid>/x.glb    -> vorago/arachne/sketchfab/<uid>/x.glb
+    (previously the top dir was kept -> doubled prefixes like
+     sketchfab/sketchfab/<uid>/...)
+    """
+    parts = rel.split("/", 1)
+    top, rest = (parts[0], parts[1]) if len(parts) == 2 else (parts[0], "")
     pref = PREFIX_MAP.get(top, top)
-    return f"vorago/arachne/{pref}/{rel}"
+    return f"vorago/arachne/{pref}/{rest}" if rest else f"vorago/arachne/{pref}"
 
 
 def worker(q: "queue.Queue", cli, cfg):
