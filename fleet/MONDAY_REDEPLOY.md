@@ -128,3 +128,37 @@ so lanes self-heal.
   with staging+DiffuseColor+SystemExit fixes on their ~2.2h cycles.
 - Post-fix fresh-GLB texture rate: 11/12 (one flat-color model legitimately
   img=0; b874cb19/d6944e58 report tex=0).
+
+## VLM verification + final night state (Dec 8 01:45)
+
+Independent VLM-judged render round on fresh GLBs (official thumbnail vs our
+render, 14 models): **13 PASS / 0 FAIL / 1 SKIP** (catfolk 07047d2c was
+mid-reharvest during the round; its rebuild banked imgs=53 mats=17 after).
+No black renders, no missing textures, no orientation issues.
+
+Newest-60 GLB texture census: **58/60 img>0 (97%)** — the 2 img=0 are
+flat-color models (tex=0 in manifest, legitimately untextured).
+
+Fixes shipped tonight (all on research/sketchfab-full-assets, deployed):
+1. staging race (sf_full + lean_uploader + lean_sync2)
+2. DiffuseColor/BaseColorMap albedo fallback (sf_glb)
+3. SystemExit catch (sf_full)
+4. missing-textures-dir tolerance (sf_glb)
+5. 240s geometry retry (sf_full) — faces=0 lane rate was 22%, heavy
+   models exceeded the 120s wall cap
+
+## S3 conversion backlog (from Grokbot's audit — next-day work, do NOT delete)
+
+- sfm-workshop 0.72 TB: Source .mdl->glb + dedup (~137 GB dupes)
+- steam-workshop 0.45 TB: .gma are VPK; unpack + Source conversion + drop
+  ~1M .vhv + workshop_440 images
+- adams-archive 0.32 TB: 20/64 games still .7z; unpack + relink + fix gltf
+  Windows paths + dedup
+- gmod-workshop 0.24 TB: Source conversion + 108 LZMA .gma + ~20 GB dupes
+- models-resource 103 GB: every file a zip w/ mesh inside -> unzip pass
+- fab 17 GB: unzip incl. nested + relink
+- gamebanana 31 GB: unpack rar/zip/7z + relink
+- opengameart 92 GB: unzip + relink (62% is 2D — separate 3D manifest)
+- blenderkit 363 GB: OK as-is (.blend native); prune 506 zero-byte .part
+- marvel-rivals: PSK conversion + texture link
+- cadnav: needs 3ds Max importer (or assimp try)
