@@ -85,3 +85,46 @@ every material bound. Verified render: fully textured character. The remaining
 img=0 GLBs in S3 are stale pre-fix builds; the requeued .done drops (50 models)
 mean lanes re-harvest them on their ~2.2h cycle. Texture rate for FRESH harvests
 is now ~100% (the 49% audit window mixed stale + fresh).
+
+## The uploader race (Dec 8 ~00:30) — why fresh GLBs still shipped img=0
+
+Grokbot's independent audit said "Sketchfab broken: textures mostly noise or
+missing". Two of its three findings were STALE DATA (shard1-pokemon v1/v2
+shards from Dec 6, pre-fix). But it also caught a REAL live bug:
+
+**Root cause: lean_uploader + harvest race.** sf_full.py wrote directly into
+/opt/arachne/data/sketchfab (the uploader's watched tree). Textures download
+early (fast HTTP); geometry capture takes 1-3 min (WebGL). The uploader
+grabs textures at mtime+20s, uploads them, DELETES them — then sf_glb builds
+the GLB from a now-empty textures/ dir. Result: perfect geometry, img=0.
+Signature: manifest says tex=26, glb_error=None, GLB img=0.
+
+**Fixes (all deployed Dec 8 ~00:00):**
+1. sf_full.harvest_model now builds in <out>/.staging/<uid>/ and publishes
+   atomically via os.replace() when complete. The GLB build always sees its
+   textures.
+2. lean_uploader v4.1: walk skips `.staging` dirs (_dirs.remove).
+3. lean_sync2.sh guard: `aws s3 sync --exclude ".staging/*"`.
+4. sf_glb albedo channel fallback: `AlbedoPBR or DiffuseColor or
+   BaseColorMap` (Peach Castle a21cffbe: 5 mats all DiffuseColor-only ->
+   img=0 despite perfect downloads; now binds).
+5. sf_full catches SystemExit from sf_glb (no-shader FATAL killed whole
+   batches: one bad model = rest of shard lost).
+
+**Lesson (operator):** when a consumer daemon uploads-and-deletes inside a
+producer's output tree, the producer must stage+atomically-publish. mtime
+grace periods are NOT sufficient (min latency > max grace by design here:
+geometry capture 1-3 min vs MIN_AGE_S=20).
+
+**Lesson (auditor):** a dataset audit must split by object age. Old objects
+made by old code poison current-quality estimates. sf_audit.py (new) censuses
+GLBs by ranged-GET JSON-chunk reads and requeues broken ones (deletes .done)
+so lanes self-heal.
+
+## Requeue state (Dec 8 00:40)
+
+- Purged 207 legacy shard1-pokemon* objects (the poison Grokbot sampled).
+- Requeued 58 broken models + earlier 29 (img=0 tex>0) -> lanes rebuild them
+  with staging+DiffuseColor+SystemExit fixes on their ~2.2h cycles.
+- Post-fix fresh-GLB texture rate: 11/12 (one flat-color model legitimately
+  img=0; b874cb19/d6944e58 report tex=0).
