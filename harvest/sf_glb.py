@@ -566,6 +566,11 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
     from PIL import Image
     import io
 
+    # untextured models may pass a nonexistent textures dir (sf_full always
+    # creates it, but a staging purge or race can remove it) — tolerate it
+    if not os.path.isdir(tex_dir):
+        os.makedirs(tex_dir, exist_ok=True)
+
     V = np.array(verts, np.float32)
     U = np.array(uvs, np.float32)
     F = np.array(faces, np.uint32) if len(faces) else np.zeros((0, 3), np.uint32)
