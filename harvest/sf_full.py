@@ -228,9 +228,13 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     html, per_dir = embed_texture_urls(uid)
     tex_manifest = download_textures(per_dir, os.path.join(stage, "textures"))
 
-    # geometry via WebGL
+    # geometry via WebGL — first pass at 120s; heavier models (Dead Space
+    # armor: 128-172s) need a second slower pass, so retry once at 240s
+    # when the first returns nothing.
     gdir = os.path.join(stage, "raw_buffers")
     obj = harvest_geometry(uid, gdir)
+    if not obj:
+        obj = harvest_geometry(uid, gdir, wall_cap=240)
     nv = nf = 0
     if obj:
         nv, nf = obj_counts(obj)
