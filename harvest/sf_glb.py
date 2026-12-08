@@ -669,9 +669,11 @@ def build_glb(verts, uvs, faces, tex_dir: str, mat_map: dict, out_path: str,
     def material_for(mname):
         ch = mat_map.get(mname) or {}
         # albedo channel: PBR materials use AlbedoPBR; older/basic materials
-        # use DiffuseColor (e.g. Peach Castle a21cffbe: img=0 until this)
+        # use DiffuseColor (e.g. Peach Castle a21cffbe: img=0 until this);
+        # some legacy PBR presets use DiffusePBR (Dragon Gate Inn 6245309e,
+        # Sleeping Dragon 8c005da8: img=0 until this)
         albedo = ch.get("AlbedoPBR") or ch.get("DiffuseColor") \
-            or ch.get("BaseColorMap")
+            or ch.get("BaseColorMap") or ch.get("DiffusePBR")
         base = png_bytes(load_file_png(albedo))
         normal = png_bytes(load_file_png(
             ch.get("NormalMap") or ch.get("BumpMap")), "normal")
