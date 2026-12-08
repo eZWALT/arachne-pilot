@@ -162,3 +162,20 @@ Fixes shipped tonight (all on research/sketchfab-full-assets, deployed):
 - blenderkit 363 GB: OK as-is (.blend native); prune 506 zero-byte .part
 - marvel-rivals: PSK conversion + texture link
 - cadnav: needs 3ds Max importer (or assimp try)
+
+## DiffusePBR channel (Dec 8 03:10)
+
+Third albedo-channel variant found: `DiffusePBR` (Dragon Gate Inn 6245309e
+tex=15, Sleeping Dragon 8c005da8 tex=3 — both img=0 with all fixes live).
+Full fallback chain now: AlbedoPBR -> DiffuseColor -> BaseColorMap ->
+DiffusePBR. Deployed 03:03 UTC; lanes restarted 03:10 to load the new module
+(python caches imports per-process — fixes only take effect on restart).
+
+**Lesson:** Sketchfab material channel names are a family, not a fixed set.
+An img=0 GLB with tex>0 and glb_error=None = channel-name miss. Grep the
+embed's materials dict for the actual channel keys before assuming a race.
+
+Morning audit: 409 GLBs total (349 textured, was 119). Remaining 34 broken:
+48 stale awaiting lane revisit (the .done requeue churns through them on
+~2.2h cycles) + 12 fresh of which 10 are flat-color legit. 2 live victims
+now fixed.
