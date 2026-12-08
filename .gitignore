@@ -14,3 +14,6 @@ __pycache__/
 .DS_Store
 renders/sf_trust/
 logs/
+# harvest pilot data (bulk assets live in S3, not git)
+downloads/
+za_previews/

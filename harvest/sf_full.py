@@ -101,7 +101,7 @@ def download_textures(per_dir: dict[str, list[str]], out_dir: str,
                 best_p, best_px = None, -1
                 for i, u in enumerate(urls):
                     tmp = os.path.join(tempfile.gettempdir(),
-                                       f"sftex_{td}_{i}")
+                                       f"sftex_{os.getpid()}_{td}_{i}")
                     try:
                         open(tmp, "wb").write(http_get(u))
                         w, h = Image.open(tmp).size
@@ -115,7 +115,12 @@ def download_textures(per_dir: dict[str, list[str]], out_dir: str,
                 if best_p:
                     ext = best_u.rsplit(".", 1)[-1]
                     dst = os.path.join(out_dir, f"{td}.{ext}")
-                    os.replace(best_p, dst)
+                    try:
+                        os.replace(best_p, dst)
+                    except FileNotFoundError:
+                        # another lane harvested the same requeued model and
+                        # raced our temp file; re-download once, directly to dst
+                        open(dst, "wb").write(http_get(best_u))
                     manifest[td] = best_u
     return manifest
 
@@ -229,12 +234,15 @@ def harvest_model(uid: str, out_root: str, model_meta: dict | None = None):
     tex_manifest = download_textures(per_dir, os.path.join(stage, "textures"))
 
     # geometry via WebGL — first pass at 120s; heavier models (Dead Space
-    # armor: 128-172s) need a second slower pass, so retry once at 240s
-    # when the first returns nothing.
+    # armor: 128-172s; mechas: up to ~290s under fleet load) need slower
+    # passes. Escalate 120 -> 300 -> 600 until geometry lands or caps out.
     gdir = os.path.join(stage, "raw_buffers")
     obj = harvest_geometry(uid, gdir)
-    if not obj:
-        obj = harvest_geometry(uid, gdir, wall_cap=240)
+    for cap in (300, 600):
+        if obj:
+            break
+        print(f"[{uid}] no-geometry, retrying with wall_cap={cap}", flush=True)
+        obj = harvest_geometry(uid, gdir, wall_cap=cap)
     nv = nf = 0
     if obj:
         nv, nf = obj_counts(obj)
